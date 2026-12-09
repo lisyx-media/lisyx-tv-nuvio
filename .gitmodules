@@ -1,0 +1,3 @@
+[submodule "lisyx-core"]
+	path = lisyx-core
+	url = https://github.com/lisyx-media/lisyx-core.git

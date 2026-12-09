@@ -23,7 +23,22 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "My Application"
+rootProject.name = "lisyx-tv"
 include(":app")
 include(":baselineprofile")
 include(":ffmpeg-decoder-downmix")
+
+// Lisyx Core: Stalker portal client, channel grouping, guide and replay rules
+// shared with Lisyx Desktop. Pass -PlisyxCoreDir=/path to develop against another checkout.
+val lisyxCoreOverride = providers.gradleProperty("lisyxCoreDir").orNull
+val lisyxCoreDirectory = file(lisyxCoreOverride ?: "lisyx-core")
+if (lisyxCoreOverride == null && !lisyxCoreDirectory.resolve("settings.gradle.kts").isFile) {
+    providers.exec {
+        workingDir(rootDir)
+        commandLine("git", "submodule", "update", "--init", "--", "lisyx-core")
+    }.result.get().assertNormalExitValue()
+}
+check(lisyxCoreDirectory.resolve("settings.gradle.kts").isFile) {
+    "Lisyx Core checkout is missing at ${lisyxCoreDirectory.absolutePath}"
+}
+includeBuild(lisyxCoreDirectory)
