@@ -1329,6 +1329,23 @@ private fun PlaybackNavHost(
             )
         }
 
+        rootComposable(Screen.LiveTv.route) {
+            com.nuvio.tv.lisyx.LiveTvScreen(
+                onPlay = { playback ->
+                    navController.navigate(
+                        Screen.Player.createRoute(
+                            streamUrl = playback.url,
+                            title = playback.channel.name,
+                            streamName = playback.channel.name,
+                            headers = com.nuvio.tv.lisyx.LisyxPortals.streamHeaders,
+                            contentType = "tv",
+                            contentName = playback.channel.name,
+                            logo = playback.channel.logo,
+                        )
+                    )
+                },
+            )
+        }
         rootComposable(Screen.Library.route) {
             LibraryScreen(
                 showBuiltInHeader = !hideBuiltInHeaders,

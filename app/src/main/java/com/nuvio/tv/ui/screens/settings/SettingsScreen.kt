@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
@@ -107,6 +108,7 @@ import kotlin.math.roundToInt
 
 private enum class IntegrationSettingsSection {
     Hub,
+    Iptv,
     Debrid,
     Usenet,
     Tmdb,
@@ -1085,9 +1087,11 @@ private fun IntegrationSettingsContent(
     BackHandler(enabled = selectedSection != IntegrationSettingsSection.Hub) {
         onSelectSection(IntegrationSettingsSection.Hub)
     }
+    val iptvFocusRequester = remember { FocusRequester() }
     val hubEntryFocusRequester = when (hubReturnSection) {
         IntegrationSettingsSection.Hub ->
             initialFocusRequester ?: hubFocusRequester
+        IntegrationSettingsSection.Iptv -> iptvFocusRequester
         IntegrationSettingsSection.Debrid -> debridFocusRequester
         IntegrationSettingsSection.Usenet -> usenetFocusRequester
         IntegrationSettingsSection.Tmdb -> tmdbFocusRequester
@@ -1096,12 +1100,13 @@ private fun IntegrationSettingsContent(
     }
     val hubEntryTargetSection = hubReturnSection.takeIf {
         it != IntegrationSettingsSection.Hub
-    } ?: IntegrationSettingsSection.Debrid
+    } ?: IntegrationSettingsSection.Iptv
 
     LaunchedEffect(selectedSection, autoFocusEnabled) {
         if (!autoFocusEnabled) return@LaunchedEffect
         val requester = when (selectedSection) {
             IntegrationSettingsSection.Hub -> hubEntryFocusRequester
+            IntegrationSettingsSection.Iptv -> iptvFocusRequester
             IntegrationSettingsSection.Debrid -> debridFocusRequester
             IntegrationSettingsSection.Usenet -> usenetFocusRequester
             IntegrationSettingsSection.Tmdb -> tmdbFocusRequester
@@ -1133,6 +1138,19 @@ private fun IntegrationSettingsContent(
                             state = integrationHubState,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            item(key = "integration_hub_iptv") {
+                                SettingsActionRow(
+                                    title = stringResource(R.string.lisyx_iptv_title),
+                                    subtitle = stringResource(R.string.lisyx_iptv_settings_subtitle),
+                                    leadingIcon = Icons.Default.LiveTv,
+                                    onClick = { onSelectSection(IntegrationSettingsSection.Iptv) },
+                                    modifier = if (hubEntryTargetSection == IntegrationSettingsSection.Iptv) {
+                                        Modifier.focusRequester(hubEntryFocusRequester)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                            }
                             item(key = "integration_hub_debrid") {
                                 SettingsActionRow(
                                     title = stringResource(R.string.debrid_title),
@@ -1203,6 +1221,10 @@ private fun IntegrationSettingsContent(
                     }
                 }
             }
+        }
+
+        IntegrationSettingsSection.Iptv -> {
+            com.nuvio.tv.lisyx.IptvSettingsContent(initialFocusRequester = iptvFocusRequester)
         }
 
         IntegrationSettingsSection.Debrid -> {

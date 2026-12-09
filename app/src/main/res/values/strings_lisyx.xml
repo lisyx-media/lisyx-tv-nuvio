@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lisyx_ok">OK</string>
+    <string name="lisyx_nav_tv">TV</string>
+
+    <string name="lisyx_tv_title">TV</string>
+    <string name="lisyx_tv_loading">Loading channels…</string>
+    <string name="lisyx_tv_no_portal">Add your IPTV portal to watch live TV.</string>
+    <string name="lisyx_tv_add_portal">Add a portal</string>
+    <string name="lisyx_tv_failed">The IPTV portal did not answer.</string>
+    <string name="lisyx_tv_all_channels">All channels</string>
+    <string name="lisyx_tv_other_channels">Other channels</string>
+    <string name="lisyx_tv_opening">Opening…</string>
+    <string name="lisyx_tv_unavailable">Unavailable</string>
+
+    <string name="lisyx_iptv_title">IPTV</string>
+    <string name="lisyx_iptv_subtitle">The Stalker portal of your subscription. Enter its address and MAC, then save: your channels appear in the TV tab.</string>
+    <string name="lisyx_iptv_settings_subtitle">Portal address and MAC for live TV</string>
+    <string name="lisyx_iptv_name">Name</string>
+    <string name="lisyx_iptv_name_hint">Shown at the top of the TV tab</string>
+    <string name="lisyx_iptv_url">Portal address</string>
+    <string name="lisyx_iptv_url_hint">For example http://portal.example:8080/c/</string>
+    <string name="lisyx_iptv_mac">MAC address</string>
+    <string name="lisyx_iptv_mac_hint">The MAC registered with your subscription</string>
+    <string name="lisyx_iptv_save">Save and connect</string>
+    <string name="lisyx_iptv_checking">Connecting…</string>
+    <string name="lisyx_iptv_save_hint">Checks that the portal answers with these details</string>
+    <string name="lisyx_iptv_remove">Remove portal</string>
+    <string name="lisyx_iptv_remove_hint">The TV tab stays empty until you add one</string>
+    <string name="lisyx_iptv_connected">Connected. Your channels are in the TV tab.</string>
+    <string name="lisyx_iptv_unreachable">Saved, but the portal did not accept the connection. Check the address and the MAC.</string>
+    <string name="lisyx_iptv_removed">Portal removed.</string>
+    <string name="lisyx_iptv_invalid_name">Enter a name.</string>
+    <string name="lisyx_iptv_invalid_url">Enter an address that starts with http:// or https://.</string>
+    <string name="lisyx_iptv_invalid_mac">Enter a MAC such as 00:1A:79:12:34:56.</string>
+</resources>
