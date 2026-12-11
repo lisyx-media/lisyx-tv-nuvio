@@ -303,14 +303,14 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
         // Poster URLs are resolved only when the list or the pattern changes.
         // uiState also emits on focus and catalog updates; resolving there
         // reran placeholder replacement for every row on each scroll step.
-        val posterOverlay = uiState
-            .map { state ->
+        val posterOverlay = combine(uiState, lisyxHomeType) { state, lisyxType ->
                 ContinueWatchingPosterInput(
                     enabled = state.continueWatchingEnabled,
                     pattern = state.customPosterUrlPattern,
                     screens = state.customPosterEnabledScreens,
-                    continueWatchingItems = state.continueWatchingItems,
-                    upcomingItems = state.upcomingItems,
+                    // Lisyx: Films and Séries resume only their own type.
+                    continueWatchingItems = state.continueWatchingItems.filter { lisyxType.acceptsContinueWatching(it) },
+                    upcomingItems = state.upcomingItems.filter { lisyxType.acceptsContinueWatching(it) },
                 )
             }
             .distinctUntilChanged()
@@ -367,6 +367,7 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                 if (catalogsLoadInProgress) 300L else 80L
             }
             .collectLatest { input ->
+                val lisyxType = lisyxHomeType.value
                 val shouldWarmStart = _modernHomePresentation.value.rows.list.isEmpty()
                 val visibleCatalogRowCount = input.catalogRows.count { it.items.isNotEmpty() }
                 val warmStartCatalogRowCount = if (input.continueWatchingItems.isNotEmpty()) 2 else 3
@@ -392,6 +393,9 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                         context = appContext
                     )
                 }
+                // A build for the tab just left must not replace the rows of the one shown.
+                if (lisyxHomeType.value != lisyxType) return@collectLatest
+                lisyxPresentationByType[lisyxType?.name ?: "home"] = presentation
                 if (_modernHomePresentation.value != presentation) {
                     _modernHomePresentation.value = presentation
                 }

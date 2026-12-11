@@ -37,7 +37,8 @@ internal class PlaybackAvailabilityViewModel @Inject constructor(
     metaRepository: MetaRepository,
     usenetSettings: UsenetSourceSettings,
     serverRepository: ServerRepository,
-    serverStreams: ServerStreams
+    serverStreams: ServerStreams,
+    lisyxVod: com.nuvio.tv.lisyx.LisyxVodSource
 ) : ViewModel() {
     private val enabledScrapers = if (AppFeaturePolicy.pluginsEnabled) {
         combine(pluginDataStore.scrapers, pluginDataStore.pluginsEnabled) { scrapers, enabled ->
@@ -55,15 +56,17 @@ internal class PlaybackAvailabilityViewModel @Inject constructor(
         addonRepository.getInstalledAddons(),
         enabledScrapers,
         serverRepository.uiState,
-        usenetReady
-    ) { addons, scrapers, _, usenet ->
+        usenetReady,
+        lisyxVod.availability
+    ) { addons, scrapers, _, usenet, _ ->
         PlaybackAvailability(
             addons,
             scrapers,
             isLoaded = true,
             usenetReady = usenet,
             cachedMeta = metaRepository::getCachedMeta,
-            serverStreams = serverStreams::canServe
+            serverStreams = serverStreams::canServe,
+            probe = lisyxVod::probe
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PlaybackAvailability())
 }

@@ -904,6 +904,26 @@ internal fun PlayerRuntimeController.switchToSourceStream(
         return
     }
 
+    if (com.nuvio.tv.lisyx.LisyxLiveSources.needsRefresh(stream)) {
+        debridResolveJob?.cancel()
+        _uiState.update { it.copy(isLoadingSourceStreams = true, sourceStreamsError = null) }
+        debridResolveJob = scope.launch {
+            val refreshed = com.nuvio.tv.lisyx.LisyxLiveSources.refresh(stream)
+            debridResolveJob = null
+            if (refreshed != null) {
+                switchToSourceStream(refreshed)
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isLoadingSourceStreams = false,
+                        sourceStreamsError = context.getString(com.nuvio.tv.R.string.player_error_play_stream_failed)
+                    )
+                }
+            }
+        }
+        return
+    }
+
     if (stream.serverTarget != null && stream.getStreamUrl().isNullOrBlank()) {
         debridResolveJob?.cancel()
         _uiState.update { it.copy(isLoadingSourceStreams = true, sourceStreamsError = null) }
@@ -994,7 +1014,8 @@ internal fun PlayerRuntimeController.switchToSourceStream(
     nextEpisodeAutoPlayJob?.cancel()
     nextEpisodeAutoPlayJob = null
 
-    val resumePositionMs = currentPlaybackPositionMs()?.coerceAtLeast(0L) ?: 0L
+    // A live feed starts at its live edge: there is no position to carry over.
+    val resumePositionMs = if (_playbackTimeline.value.isLive) 0L else currentPlaybackPositionMs()?.coerceAtLeast(0L) ?: 0L
     flushPlaybackSnapshotForSwitchOrExit()
 
     val newHeaders = PlayerMediaSourceFactory.sanitizeHeaders(

@@ -81,14 +81,23 @@ object ThemeColors {
         backgroundCard = Color(0xFF241A1F)
     )
 
+    // Lisyx: the default theme follows Lisyx Desktop, a near-black page with white focus.
     val White = ThemeColorPalette(
         secondary = NuvioPrimitives.neutral100,
         secondaryVariant = NuvioPrimitives.neutral200,
         onSecondary = NuvioPrimitives.neutral925,
         onSecondaryVariant = NuvioPrimitives.neutral925,
         focusRing = NuvioPrimitives.white,
-        focusBackground = Color(0xFF303030),
-        backgroundCard = NuvioPrimitives.neutral850
+        focusBackground = Color(0xFF2A2A2A),
+        background = LisyxColors.Background,
+        backgroundElevated = Color(0xFF181818),
+        backgroundCard = Color(0xFF1F1F1F),
+        surface = Color(0xFF161616),
+        surfaceVariant = Color(0xFF232323),
+        panel = Color(0xFF141414),
+        field = Color(0xFF1C1C1C),
+        menu = Color(0xFF161616),
+        modal = Color(0xFF141414)
     )
 
     fun getColorPalette(

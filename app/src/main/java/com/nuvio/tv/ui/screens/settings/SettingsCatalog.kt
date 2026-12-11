@@ -9,6 +9,8 @@ internal enum class SettingsRailGroup {
 }
 
 internal enum class SettingsCategory(val group: SettingsRailGroup) {
+    // Lisyx: the IPTV server comes first.
+    IPTV(SettingsRailGroup.YOU),
     ACCOUNT(SettingsRailGroup.YOU),
     PROFILES(SettingsRailGroup.YOU),
     WATCH_PARTY(SettingsRailGroup.YOU),
@@ -31,12 +33,13 @@ internal fun visibleSettingsCategories(
     isWatchPartyAvailable: Boolean = false
 ): List<SettingsCategory> = SettingsCategory.entries.filter { category ->
     when (category) {
-        SettingsCategory.ACCOUNT,
+        // Lisyx keeps the settings minimal: IPTV, profiles, playback and about.
+        // No Nuvio account or watch party: Lisyx will have its own server later.
+        SettingsCategory.IPTV -> true
         SettingsCategory.PROFILES -> isPrimaryProfile
-        SettingsCategory.WATCH_PARTY -> isWatchPartyAvailable
-        SettingsCategory.DEBUG -> isDebugBuild && !isEssentialMode
-        SettingsCategory.EXPERIENCE -> false
-        else -> true
+        SettingsCategory.PLAYBACK -> true
+        SettingsCategory.ABOUT -> true
+        else -> false
     }
 }
 

@@ -1006,6 +1006,8 @@ internal fun PlayerRuntimeController.saveWatchProgressInternal(
     }
     val parentContentId = contentId?.takeIf { it.isNotEmpty() } ?: return
     val parentContentType = contentType?.takeIf { it.isNotEmpty() } ?: return
+    // Lisyx: a TV channel or replay has no progress to resume.
+    if (com.nuvio.tv.lisyx.LisyxLiveSources.isLiveId(parentContentId)) return
 
     if (position < 1000) return
 

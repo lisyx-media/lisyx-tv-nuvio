@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Link
@@ -60,7 +61,11 @@ import com.nuvio.tv.ui.screens.settings.SettingsDetailHeader
 import com.nuvio.tv.ui.screens.settings.SettingsGroupCard
 import com.nuvio.tv.ui.theme.NuvioTheme
 
-/** Settings → Integrations → IPTV: the Stalker portal behind the TV tab. */
+/**
+ * Settings → IPTV, also shown in the TV tab without a server. With no server there is only
+ * "Ajouter un serveur", which walks through name, address and MAC (the keyboard's Next goes on
+ * to the following field) and then connects. Several servers can come later.
+ */
 @Composable
 fun IptvSettingsContent(
     viewModel: IptvSettingsViewModel = hiltViewModel(),
@@ -68,7 +73,11 @@ fun IptvSettingsContent(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<LisyxPortalField?>(null) }
+    /** True while adding a server: each field's keyboard Next opens the following one. */
+    var walkthrough by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
     val notSet = stringResource(R.string.mdblist_not_set)
+    val showForm = state.configured || adding
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SettingsDetailHeader(
@@ -108,13 +117,32 @@ fun IptvSettingsContent(
                 contentPadding = PaddingValues(bottom = NuvioTheme.spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (!showForm) {
+                    item(key = "iptv_add") {
+                        SettingsActionRow(
+                            title = stringResource(R.string.lisyx_iptv_add),
+                            subtitle = stringResource(R.string.lisyx_iptv_add_hint),
+                            leadingIcon = Icons.Default.Add,
+                            enabled = state.loaded,
+                            onClick = {
+                                adding = true
+                                walkthrough = true
+                                editing = LisyxPortalField.Name
+                            },
+                            modifier = Modifier
+                                .padding(top = NuvioTheme.spacing.xxs)
+                                .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier),
+                        )
+                    }
+                    return@LazyColumn
+                }
                 item(key = "iptv_name") {
                     SettingsActionRow(
                         title = stringResource(R.string.lisyx_iptv_name),
                         subtitle = stringResource(R.string.lisyx_iptv_name_hint),
                         value = state.name.ifBlank { notSet },
                         leadingIcon = Icons.Default.Dns,
-                        onClick = { editing = LisyxPortalField.Name },
+                        onClick = { walkthrough = false; editing = LisyxPortalField.Name },
                         modifier = Modifier
                             .padding(top = NuvioTheme.spacing.xxs)
                             .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier),
@@ -126,7 +154,7 @@ fun IptvSettingsContent(
                         subtitle = stringResource(R.string.lisyx_iptv_url_hint),
                         value = state.url.ifBlank { notSet },
                         leadingIcon = Icons.Default.Link,
-                        onClick = { editing = LisyxPortalField.Url },
+                        onClick = { walkthrough = false; editing = LisyxPortalField.Url },
                     )
                 }
                 item(key = "iptv_mac") {
@@ -135,7 +163,7 @@ fun IptvSettingsContent(
                         subtitle = stringResource(R.string.lisyx_iptv_mac_hint),
                         value = state.mac.ifBlank { notSet },
                         leadingIcon = Icons.Default.Router,
-                        onClick = { editing = LisyxPortalField.Mac },
+                        onClick = { walkthrough = false; editing = LisyxPortalField.Mac },
                     )
                 }
                 item(key = "iptv_save") {
@@ -149,15 +177,18 @@ fun IptvSettingsContent(
                         onClick = viewModel::save,
                     )
                 }
-                if (state.configured) {
-                    item(key = "iptv_remove") {
-                        SettingsActionRow(
-                            title = stringResource(R.string.lisyx_iptv_remove),
-                            subtitle = stringResource(R.string.lisyx_iptv_remove_hint),
-                            leadingIcon = Icons.Default.Delete,
-                            onClick = viewModel::remove,
-                        )
-                    }
+                item(key = "iptv_remove") {
+                    SettingsActionRow(
+                        title = stringResource(
+                            if (state.configured) R.string.lisyx_iptv_remove else R.string.action_cancel
+                        ),
+                        subtitle = if (state.configured) stringResource(R.string.lisyx_iptv_remove_hint) else null,
+                        leadingIcon = Icons.Default.Delete,
+                        onClick = {
+                            adding = false
+                            if (state.configured) viewModel.remove() else viewModel.reset()
+                        },
+                    )
                 }
             }
         }
@@ -171,22 +202,35 @@ fun IptvSettingsContent(
         }
         val placeholder = when (field) {
             LisyxPortalField.Name -> "Lisyx"
-            LisyxPortalField.Url -> "http://portail.exemple:8080/c/"
+            LisyxPortalField.Url -> "http://serveur.exemple:8080/c/"
             LisyxPortalField.Mac -> "00:1A:79:00:00:00"
         }
+        val next = if (walkthrough) {
+            when (field) {
+                LisyxPortalField.Name -> LisyxPortalField.Url
+                LisyxPortalField.Url -> LisyxPortalField.Mac
+                LisyxPortalField.Mac -> null
+            }
+        } else null
         LisyxTextDialog(
             title = stringResource(title),
             initialValue = value,
             placeholder = placeholder,
             keyboardType = keyboard,
-            onDismiss = { editing = null },
+            hasNext = next != null,
+            onDismiss = { editing = null; walkthrough = false },
             onConfirm = { text ->
                 when (field) {
                     LisyxPortalField.Name -> viewModel.setName(text)
                     LisyxPortalField.Url -> viewModel.setUrl(text)
                     LisyxPortalField.Mac -> viewModel.setMac(text)
                 }
-                editing = null
+                editing = next
+                // The last field of a new server connects straight away.
+                if (walkthrough && next == null) {
+                    walkthrough = false
+                    viewModel.save()
+                }
             },
         )
     }
@@ -199,6 +243,7 @@ internal fun LisyxTextDialog(
     initialValue: String,
     placeholder: String,
     keyboardType: KeyboardType,
+    hasNext: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
@@ -242,8 +287,18 @@ internal fun LisyxTextDialog(
                             center
                         },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = keyboardType,
+                        imeAction = if (hasNext) ImeAction.Next else ImeAction.Done,
+                    ),
+                    // The Fire TV keyboard may offer Next, Done or Go: each one validates the field.
+                    keyboardActions = KeyboardActions(
+                        onDone = { keyboard?.hide(); onConfirm(value.trim()) },
+                        onNext = { keyboard?.hide(); onConfirm(value.trim()) },
+                        onGo = { keyboard?.hide(); onConfirm(value.trim()) },
+                        onSend = { keyboard?.hide(); onConfirm(value.trim()) },
+                        onSearch = { keyboard?.hide(); onConfirm(value.trim()) },
+                    ),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = NuvioTheme.colors.TextPrimary),
                     cursorBrush = SolidColor(if (inputFocused) NuvioTheme.colors.Primary else Color.Transparent),
                     decorationBox = { inner ->
@@ -271,7 +326,7 @@ internal fun LisyxTextDialog(
                     containerColor = NuvioTheme.colors.BackgroundCard,
                     contentColor = NuvioTheme.colors.TextPrimary,
                 ),
-            ) { Text(stringResource(R.string.lisyx_ok)) }
+            ) { Text(stringResource(if (hasNext) R.string.lisyx_next else R.string.lisyx_ok)) }
         }
     }
 }

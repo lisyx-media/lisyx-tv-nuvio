@@ -591,6 +591,7 @@ class TmdbMetadataService(
             }
             .sortedWith(
                 compareBy<TmdbVideoResult> { typePriority(it.type) }
+                    .thenBy { com.nuvio.tv.data.trailer.lisyxTrailerAudioRank(it.name, it.iso6391, "fr") }
                     .thenByDescending { it.official == true }
                     .thenByDescending { it.publishedAt.orEmpty() }
             )

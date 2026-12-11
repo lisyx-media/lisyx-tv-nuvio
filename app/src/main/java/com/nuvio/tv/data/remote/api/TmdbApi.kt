@@ -6,8 +6,16 @@ import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.QueryMap
 
 interface TmdbApi {
+
+    /** Lisyx: any TMDB list endpoint (trending, top_rated, discover…) for the home catalogs. */
+    @GET("{path}")
+    suspend fun lisyxList(
+        @Path(value = "path", encoded = true) path: String,
+        @QueryMap query: Map<String, String>
+    ): Response<TmdbDiscoverResponse>
     
     @GET("find/{external_id}")
     suspend fun findByExternalId(

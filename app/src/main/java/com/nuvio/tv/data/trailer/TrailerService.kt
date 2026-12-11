@@ -595,14 +595,6 @@ internal fun rankTmdbVideoCandidates(
 ): List<TmdbVideoResult> {
     val preferredLanguage = preferredLanguageCode.substringBefore('-').lowercase()
 
-    fun languageRank(iso6391: String?): Int {
-        val lang = iso6391?.trim()?.lowercase()
-        return when {
-            lang == preferredLanguage -> 0
-            lang == "en" -> 1
-            else -> 2
-        }
-    }
 
     return results
         .asSequence()
@@ -615,7 +607,7 @@ internal fun rankTmdbVideoCandidates(
         .distinctBy { it.key }
         .sortedWith(
             compareBy<TmdbVideoResult> { videoTypePriority(it.type) }
-                .thenBy { languageRank(it.iso6391) }
+                .thenBy { lisyxTrailerAudioRank(it.name, it.iso6391, preferredLanguage) }
                 .thenBy { if (it.official == true) 0 else 1 }
                 .thenByDescending { it.size ?: 0 }
                 .thenByDescending { parsePublishedAtEpoch(it.publishedAt) }
@@ -634,4 +626,25 @@ private fun videoTypePriority(type: String?): Int {
 private fun parsePublishedAtEpoch(value: String?): Long {
     if (value.isNullOrBlank()) return Long.MIN_VALUE
     return runCatching { Instant.parse(value).toEpochMilli() }.getOrDefault(Long.MIN_VALUE)
+}
+
+private val lisyxSubtitled = Regex("""\b(?:vost(?:fr|f)?|vo|sous[ -]titr\p{L}*|subtitles?)\b""", RegexOption.IGNORE_CASE)
+private val lisyxFrenchDub = Regex("""\b(?:vf(?:f|q|r)?|doubl[ée]+e? en fran[cç]ais|version fran[cç]aise)\b""", RegexOption.IGNORE_CASE)
+
+/**
+ * Lisyx, as on Desktop: lower is better. TMDB tags VOSTFR trailers as French although they speak
+ * English, so a French dub comes first, then French, then English, and subtitled cuts last.
+ */
+internal fun lisyxTrailerAudioRank(name: String?, iso6391: String?, preferredLanguage: String): Int {
+    val preferred = preferredLanguage.substringBefore('-').lowercase()
+    val title = name.orEmpty()
+    if (preferred == "fr") {
+        if (lisyxSubtitled.containsMatchIn(title)) return 4
+        if (lisyxFrenchDub.containsMatchIn(title)) return 0
+    }
+    return when (iso6391?.trim()?.lowercase()) {
+        preferred -> 1
+        "en" -> 2
+        else -> 3
+    }
 }

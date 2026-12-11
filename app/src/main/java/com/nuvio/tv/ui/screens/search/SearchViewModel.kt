@@ -49,6 +49,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SearchViewModel @Inject constructor(
+    private val lisyxCatalog: com.nuvio.tv.lisyx.LisyxCatalog,
     private val addonRepository: AddonRepository,
     private val catalogRepository: CatalogRepository,
     private val metaRepository: com.nuvio.tv.domain.repository.MetaRepository,
@@ -921,8 +922,8 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    private suspend fun searchAddons(): List<Addon> =
-        addonRepository.getInstalledAddons().first().enabledAddons() + serverCatalog.searchAddons.first()
+    // Lisyx: films and series from TMDB in French, as on Lisyx Desktop, instead of the addons.
+    private suspend fun searchAddons(): List<Addon> = listOf(lisyxCatalog.searchAddon)
 
     private suspend fun loadDiscoverCatalogs() {
         if (_uiState.value.discoverLocation == DiscoverLocation.OFF) return

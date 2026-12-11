@@ -11,6 +11,16 @@ import androidx.tv.material3.Typography
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.AppFont
 
+/** Lisyx's typeface, shared with Lisyx Desktop. */
+val JetBrainsSansFamily = FontFamily(
+    Font(R.font.jetbrains_sans_regular, FontWeight.Normal),
+    Font(R.font.jetbrains_sans_regular, FontWeight.Medium),
+    Font(R.font.jetbrains_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.jetbrains_sans_bold, FontWeight.Bold),
+    Font(R.font.jetbrains_sans_bold, FontWeight.ExtraBold),
+    Font(R.font.jetbrains_sans_bold, FontWeight.Black)
+)
+
 val DMSansFamily = FontFamily(
     Font(R.font.dm_sans_variable, FontWeight.Normal),
     Font(R.font.dm_sans_variable, FontWeight.Medium),
@@ -33,7 +43,8 @@ val OpenSansFamily = FontFamily(
 )
 
 fun getFontFamily(appFont: AppFont): FontFamily = when (appFont) {
-    AppFont.INTER -> InterFamily
+    // Lisyx: the default font is JetBrains Sans, as on Lisyx Desktop.
+    AppFont.INTER -> JetBrainsSansFamily
     AppFont.DM_SANS -> DMSansFamily
     AppFont.OPEN_SANS -> OpenSansFamily
 }

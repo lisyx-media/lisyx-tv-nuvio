@@ -28,7 +28,8 @@ class CatalogRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: AddonApi,
     private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
-    private val serverCatalog: ServerCatalog
+    private val serverCatalog: ServerCatalog,
+    private val lisyxCatalog: com.nuvio.tv.lisyx.LisyxCatalog
 ) : CatalogRepository {
     companion object {
         private const val TAG = "CatalogRepository"
@@ -48,6 +49,20 @@ class CatalogRepositoryImpl @Inject constructor(
         posterScreen: com.nuvio.tv.core.poster.CustomPosterScreen
     ): Flow<NetworkResult<CatalogRow>> = flow {
         emit(NetworkResult.Loading)
+
+        // Lisyx: the home shelves come from TMDB, as on Lisyx Desktop.
+        if (com.nuvio.tv.lisyx.LisyxCatalog.isLisyxAddon(addonBaseUrl)) {
+            val row = try {
+                lisyxCatalog.catalog(catalogId, type, skip, extraArgs)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                emit(NetworkResult.Error(error.message ?: "TMDB"))
+                return@flow
+            }
+            emit(NetworkResult.Success(row))
+            return@flow
+        }
 
         if (ServerCatalog.isServerAddon(addonBaseUrl)) {
             val row = try {

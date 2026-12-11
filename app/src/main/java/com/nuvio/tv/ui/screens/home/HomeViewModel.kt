@@ -93,6 +93,7 @@ class HomeViewModel @Inject constructor(
     internal val simklSyncRepository: com.nuvio.tv.data.simkl.SimklSyncRepository,
     internal val simklRewatchWriter: com.nuvio.tv.data.simkl.SimklRewatchWriter,
     internal val serverCatalog: ServerCatalog,
+    internal val lisyxCatalog: com.nuvio.tv.lisyx.LisyxCatalog,
     internal val calendarRepository: com.nuvio.tv.core.calendar.CalendarRepository,
     internal val trailerPlayerPool: com.nuvio.tv.core.player.TrailerPlayerPool,
     internal val backgroundTrailerController: com.nuvio.tv.core.player.BackgroundTrailerController,
@@ -130,6 +131,12 @@ class HomeViewModel @Inject constructor(
     }
 
     internal val _uiState = MutableStateFlow(HomeUiState())
+    /** Lisyx: the Films or Séries page this home view model serves, null for Accueil. */
+    internal val lisyxHomeType = MutableStateFlow<LisyxHomeType?>(null)
+    /** The whole home before the Films / Séries filter: switching tabs filters this, never what is shown. */
+    @Volatile internal var lisyxFullHome: LisyxFilteredHome? = null
+    /** Once the home has been shown, Films and Séries appear at once instead of waiting again. */
+    @Volatile internal var lisyxHomeRevealed = false
     internal val shuffleHomeRefresh = MutableStateFlow(HomeShuffleRefresh())
     val uiState: StateFlow<HomeUiState> by lazy { createShuffleHomeState() }
 
@@ -154,7 +161,11 @@ class HomeViewModel @Inject constructor(
     internal val _fullCatalogRows = MutableStateFlow<List<CatalogRow>>(emptyList())
     val fullCatalogRows: StateFlow<List<CatalogRow>> = _fullCatalogRows.asStateFlow()
 
-    private val _focusState = MutableStateFlow(HomeScreenFocusState())
+    internal val _focusState = MutableStateFlow(HomeScreenFocusState())
+    /** Accueil, Films and Séries each come back to where the user left them. */
+    internal val lisyxFocusByType = mutableMapOf<LisyxHomeType?, HomeScreenFocusState>()
+    /** The rows of each tab as last built, shown at once when the tab comes back. */
+    internal val lisyxPresentationByType = java.util.concurrent.ConcurrentHashMap<String, ModernHomePresentationState>()
     val focusState: StateFlow<HomeScreenFocusState> = _focusState.asStateFlow()
 
     private val _gridFocusState = MutableStateFlow(HomeScreenFocusState())

@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.home
 
 import android.util.Log
+import kotlinx.coroutines.flow.map
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
 import com.nuvio.tv.core.network.NetworkResult
@@ -130,9 +131,8 @@ internal fun HomeViewModel.observeTmdbSettingsPipeline() {
 @OptIn(FlowPreview::class)
 internal fun HomeViewModel.observeInstalledAddonsPipeline() {
     viewModelScope.launch {
-        combine(addonRepository.getInstalledAddons(), serverCatalog.addons) { installed, servers ->
-            installed.enabledAddons() + servers
-        }
+        // Lisyx: the home shows Lisyx's own shelves instead of the installed addons' catalogs.
+        serverCatalog.addons.map { servers -> listOf(lisyxCatalog.addon) + servers }
             .distinctUntilChanged()
             .collectLatest { addons ->
                 addonsCache = addons
@@ -896,12 +896,15 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
     // catalogs loaded after the initial startup race set an error).
     val hasContent = computedHomeRows.isNotEmpty() || baseHeroItems.isNotEmpty() || displayRows.isNotEmpty()
 
+    // Lisyx: the Films and Séries pages keep one content type.
+    lisyxFullHome = LisyxFilteredHome(displayRows, baseHeroItems, computedHomeRows)
+    val lisyxFiltered = lisyxHomeType.value.filterHome(displayRows, baseHeroItems, computedHomeRows)
     _uiState.update { state ->
         state.copy(
-            catalogRows = if (state.catalogRows == displayRows) state.catalogRows else displayRows,
-            heroItems = if (state.heroItems == baseHeroItems) state.heroItems else baseHeroItems,
+            catalogRows = if (state.catalogRows == lisyxFiltered.catalogRows) state.catalogRows else lisyxFiltered.catalogRows,
+            heroItems = if (state.heroItems == lisyxFiltered.heroItems) state.heroItems else lisyxFiltered.heroItems,
             gridItems = if (state.gridItems == nextGridItems) state.gridItems else nextGridItems,
-            homeRows = if (state.homeRows == computedHomeRows) state.homeRows else computedHomeRows,
+            homeRows = if (state.homeRows == lisyxFiltered.homeRows) state.homeRows else lisyxFiltered.homeRows,
             isLoading = false,
             error = if (hasContent) null else state.error
         )
@@ -921,7 +924,7 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                 val cached = lastHeroEnrichedItems
                 _uiState.update { state ->
                     state.copy(
-                        heroItems = if (state.heroItems == cached) state.heroItems else cached,
+                        heroItems = lisyxHero(cached).let { if (state.heroItems == it) state.heroItems else it },
                         gridItems = if (currentLayout == HomeLayout.GRID) {
                             val enrichedGrid = replaceGridHeroItemsPipeline(state.gridItems, cached)
                             if (state.gridItems == enrichedGrid) state.gridItems else enrichedGrid
@@ -934,7 +937,7 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                 lastHeroEnrichedItems = enrichedItems
                 _uiState.update { state ->
                     state.copy(
-                        heroItems = if (state.heroItems == enrichedItems) state.heroItems else enrichedItems,
+                        heroItems = lisyxHero(enrichedItems).let { if (state.heroItems == it) state.heroItems else it },
                         gridItems = if (currentLayout == HomeLayout.GRID) {
                             val enrichedGrid = replaceGridHeroItemsPipeline(state.gridItems, enrichedItems)
                             if (state.gridItems == enrichedGrid) state.gridItems else enrichedGrid

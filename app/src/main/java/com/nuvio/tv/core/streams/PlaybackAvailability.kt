@@ -27,7 +27,9 @@ internal data class PlaybackAvailability(
     /** True when the built-in Usenet sources are enabled and have a provider and an indexer. */
     val usenetReady: Boolean = false,
     private val cachedMeta: (String, String) -> Meta? = { _, _ -> null },
-    private val serverStreams: (String, String) -> Boolean = { _, _ -> false }
+    private val serverStreams: (String, String) -> Boolean = { _, _ -> false },
+    /** Lisyx: starts looking the title up in the IPTV server's VOD. */
+    val probe: (String, String) -> Unit = { _, _ -> }
 ) {
     fun canStream(
         type: String,

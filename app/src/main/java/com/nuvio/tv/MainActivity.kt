@@ -32,6 +32,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +59,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
@@ -791,6 +793,8 @@ open class MainActivity : ComponentActivity() {
                     if (!surfaceContentReady) {
                         // Still loading auth state; nothing to show yet.
                     } else if (
+                        // Lisyx: no Nuvio account sign-in at first launch; Lisyx will have its own server.
+                        false &&
                         hasSeenAuthQrOnFirstLaunch == false &&
                         authState !is AuthState.FullAccount &&
                         !onboardingCompletedThisSession
@@ -1093,10 +1097,8 @@ open class MainActivity : ComponentActivity() {
                                 }
                             }
                             is AppDeepLink.Party -> {
+                                // Lisyx: watch parties need Nuvio's servers.
                                 pendingDeepLinkUrl.value = null
-                                navController.navigate(Screen.WatchParty.createRoute(deepLink.code)) {
-                                    launchSingleTop = true
-                                }
                             }
                             is AppDeepLink.AddonInstall -> {
                                 navController.navigate(Screen.AddonManager.route) {
@@ -1149,6 +1151,8 @@ open class MainActivity : ComponentActivity() {
                     val rootRoutes = remember(discoverLocation, hideCalendar) {
                         buildSet {
                             add(Screen.Home.route)
+                            add(Screen.Films.route)
+                            add(Screen.Series.route)
                             add(Screen.LiveTv.route)
                             add(Screen.Search.route)
                             add(Screen.Library.route)
@@ -1293,7 +1297,24 @@ open class MainActivity : ComponentActivity() {
                         }
                         Box(modifier = Modifier.fillMaxSize()) {
                             CompositionLocalProvider(LocalNavViewModelStoreOwner provides navViewModelStoreOwner) {
-                                if (modernSidebarEnabled) {
+                                // Lisyx: a top header replaces NuvioTV's sidebars.
+                                if (true) {
+                                    LisyxTopBarScaffold(
+                                        longPressBackHeld = longPressBackHeld,
+                                        navController = navController,
+                                        startDestination = startDestination,
+                                        currentRoute = currentRoute,
+                                        rootRoutes = rootRoutes,
+                                        drawerItems = drawerItems,
+                                        activeProfileName = activeProfile?.name ?: "",
+                                        activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
+                                        activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
+                                        showProfileSelector = profiles.size > 1,
+                                        onSwitchProfile = handleSwitchProfile,
+                                        onNavigate = { optimisticRoute = it },
+                                        onExitApp = handleExitApp
+                                    )
+                                } else if (modernSidebarEnabled) {
                                     ModernSidebarScaffold(
                                         longPressBackHeld = longPressBackHeld,
                                         navController = navController,
@@ -1410,6 +1431,8 @@ open class MainActivity : ComponentActivity() {
                             modifier = Modifier.graphicsLayer { alpha = splashAlpha }
                         )
                     }
+                    // Lisyx: the startup ident plays over everything while the app loads.
+                    com.nuvio.tv.lisyx.LisyxLaunchIntro()
                     }
                 }
                 }
@@ -2587,4 +2610,264 @@ object LocaleCache {
 
     @Volatile
     var localeTag: String = UNSET
+}
+
+/** Lisyx: the text tabs of the top header, as on Lisyx Desktop. */
+private val lisyxTabRoutes = listOf(Screen.Home.route, Screen.Films.route, Screen.Series.route, Screen.LiveTv.route)
+
+/** Lisyx: root pages whose hero runs under the header. */
+private val lisyxOverlayRoutes = setOf(Screen.Home.route, Screen.Films.route, Screen.Series.route)
+
+/**
+ * Lisyx's TV shell: the LISYX wordmark and Accueil / Films / Séries / TV tabs at the top,
+ * the other destinations as icons on the right. Up from the top of a page reaches the header,
+ * Down leaves it, Back from a page focuses the header and Back again quits.
+ */
+@Composable
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private fun LisyxTopBarScaffold(
+    longPressBackHeld: MutableState<Boolean>,
+    navController: NavHostController,
+    startDestination: String,
+    currentRoute: String?,
+    rootRoutes: Set<String>,
+    drawerItems: List<DrawerItem>,
+    activeProfileName: String,
+    activeProfileColorHex: String,
+    activeProfileAvatarImageUrl: String?,
+    showProfileSelector: Boolean,
+    onSwitchProfile: () -> Unit,
+    onNavigate: (String) -> Unit,
+    onExitApp: () -> Unit
+) {
+    val showHeader = currentRoute in rootRoutes
+    val overlay = currentRoute in lisyxOverlayRoutes
+    val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val contentFocusRequester = remember { FocusRequester() }
+    val tabLabels = mapOf(
+        Screen.Home.route to stringResource(R.string.lisyx_nav_home),
+        Screen.Films.route to stringResource(R.string.lisyx_nav_films),
+        Screen.Series.route to stringResource(R.string.lisyx_nav_series),
+        Screen.LiveTv.route to stringResource(R.string.lisyx_nav_tv),
+    )
+    val iconItems = drawerItems.filter { it.route !in lisyxTabRoutes }
+    val requesters = remember(drawerItems) {
+        (lisyxTabRoutes + iconItems.map { it.route }).associateWith { FocusRequester() }
+    }
+    val selectedRoute = (lisyxTabRoutes + iconItems.map { it.route }).firstOrNull { route ->
+        currentRoute == route || currentRoute?.startsWith("$route/") == true
+    }
+    var headerHasFocus by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+
+    LaunchedEffect(currentRoute) { longPressBackHeld.value = false }
+
+    BackHandler(enabled = showHeader && !headerHasFocus) {
+        runCatching { requesters[selectedRoute ?: Screen.Home.route]?.requestFocus() }
+    }
+    BackHandler(enabled = showHeader && headerHasFocus) {
+        if (longPressBackHeld.value) return@BackHandler
+        onExitApp()
+    }
+
+    fun go(route: String) {
+        keyboardController?.hide()
+        onNavigate(route)
+        navigateToDrawerRoute(navController = navController, currentRoute = currentRoute, targetRoute = route)
+    }
+
+    val headerHeight = 76.dp
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(com.nuvio.tv.ui.theme.LisyxColors.Background)
+            .onPreviewKeyEvent { keyEvent ->
+                if (keyEvent.key == Key.Back && longPressBackHeld.value) {
+                    if (keyEvent.type == KeyEventType.KeyUp) longPressBackHeld.value = false
+                    return@onPreviewKeyEvent true
+                }
+                // The home rows and the TV grid keep Up for themselves at the top: from there Up goes to the header.
+                if (
+                    (overlay || currentRoute == Screen.LiveTv.route) && !headerHasFocus &&
+                    keyEvent.key == Key.DirectionUp &&
+                    keyEvent.type == KeyEventType.KeyDown &&
+                    keyEvent.nativeKeyEvent.repeatCount == 0
+                ) {
+                    if (!focusManager.moveFocus(FocusDirection.Up)) {
+                        runCatching { requesters[selectedRoute ?: Screen.Home.route]?.requestFocus() }
+                    }
+                    return@onPreviewKeyEvent true
+                }
+                false
+            }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = if (showHeader && !overlay) headerHeight else 0.dp)
+        ) {
+            CompositionLocalProvider(
+                LocalSidebarExpanded provides false,
+                LocalRootContentInset provides 0.dp,
+                LocalContentFocusRequester provides contentFocusRequester
+            ) {
+                NuvioNavHost(
+                    navController = navController,
+                    startDestination = startDestination,
+                    hideBuiltInHeaders = false,
+                    discoverIsRoot = Screen.Discover.route in rootRoutes
+                )
+            }
+        }
+        if (showHeader) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(headerHeight)
+                    .background(
+                        if (overlay) {
+                            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent))
+                        } else {
+                            androidx.compose.ui.graphics.SolidColor(com.nuvio.tv.ui.theme.LisyxColors.Background)
+                        }
+                    )
+                    .padding(horizontal = 48.dp)
+                    .onFocusChanged {
+                        headerHasFocus = it.hasFocus
+                        com.nuvio.tv.lisyx.LisyxHeaderFocus.focused = it.hasFocus
+                    }
+                    // Entering the header from the page lands on the current tab, not the nearest one.
+                    .focusProperties {
+                        enter = { requesters[selectedRoute ?: Screen.Home.route] ?: FocusRequester.Default }
+                    }
+                    .focusGroup(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "LISYX",
+                    color = com.nuvio.tv.ui.theme.LisyxColors.Red,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 3.sp
+                )
+                Spacer(Modifier.width(40.dp))
+                lisyxTabRoutes.forEach { route ->
+                    LisyxHeaderTab(
+                        label = tabLabels.getValue(route),
+                        selected = selectedRoute == route,
+                        onClick = { go(route) },
+                        // Like Desktop's header: moving onto a tab opens it, without pressing OK.
+                        onFocused = { if (selectedRoute != route) go(route) },
+                        modifier = Modifier.focusRequester(requesters.getValue(route))
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                iconItems.forEach { item ->
+                    LisyxHeaderIcon(
+                        item = item,
+                        selected = selectedRoute == item.route,
+                        onClick = { go(item.route) },
+                        modifier = Modifier.focusRequester(requesters.getValue(item.route))
+                    )
+                    Spacer(Modifier.width(6.dp))
+                }
+                if (showProfileSelector && activeProfileName.isNotEmpty()) {
+                    var focused by remember { mutableStateOf(false) }
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .border(2.dp, if (focused) Color.White else Color.Transparent, CircleShape)
+                            .padding(4.dp)
+                            .onFocusChanged { focused = it.isFocused }
+                            .clickable { onSwitchProfile() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ProfileAvatarCircle(
+                            name = activeProfileName,
+                            colorHex = activeProfileColorHex,
+                            size = 32.dp,
+                            avatarImageUrl = activeProfileAvatarImageUrl,
+                            imageCrossfade = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LisyxHeaderTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onFocused: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var focused by remember { mutableStateOf(false) }
+    val latestOnFocused by rememberUpdatedState(onFocused)
+    LaunchedEffect(focused) {
+        if (focused) {
+            // A short wait so that sliding across several tabs only opens the one where focus stops.
+            kotlinx.coroutines.delay(250)
+            latestOnFocused()
+        }
+    }
+    Column(
+        modifier = modifier
+            .onFocusChanged { focused = it.isFocused }
+            .background(if (focused) Color.White else Color.Transparent, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .semantics { role = Role.Tab }
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            color = when {
+                focused -> Color.Black
+                selected -> Color.White
+                else -> com.nuvio.tv.ui.theme.LisyxColors.TabIdle
+            },
+            fontSize = 17.sp,
+            fontWeight = if (selected || focused) FontWeight.Bold else FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(3.dp))
+        Box(
+            Modifier
+                .width(18.dp)
+                .height(3.dp)
+                .background(
+                    if (selected && !focused) com.nuvio.tv.ui.theme.LisyxColors.Red else Color.Transparent,
+                    RoundedCornerShape(2.dp)
+                )
+        )
+    }
+}
+
+@Composable
+private fun LisyxHeaderIcon(
+    item: DrawerItem,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier = modifier
+            .size(44.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .background(if (focused) Color.White else Color.Transparent, CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = item.label; role = Role.Button },
+        contentAlignment = Alignment.Center
+    ) {
+        val tint = when {
+            focused -> Color.Black
+            selected -> Color.White
+            else -> com.nuvio.tv.ui.theme.LisyxColors.TabIdle
+        }
+        DrawerItemIcon(iconRes = item.iconRes, icon = item.icon, tint = tint, modifier = Modifier.size(22.dp))
+    }
 }

@@ -83,6 +83,9 @@ class IptvSettingsViewModel @Inject constructor(
         }
     }
 
+    /** Drops a server that was being added and never saved. */
+    fun reset() = mutableState.update { IptvSettingsState(loaded = true, name = "Lisyx") }
+
     fun remove() {
         viewModelScope.launch {
             store.clear()

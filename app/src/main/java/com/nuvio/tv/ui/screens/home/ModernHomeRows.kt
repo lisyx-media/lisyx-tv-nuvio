@@ -202,7 +202,7 @@ private fun ModernContinueWatchingRowItem(
     }
 
     LaunchedEffect(isTargetItem) {
-        if (isTargetItem && !isCardFocused) {
+        if (isTargetItem && !isCardFocused && !com.nuvio.tv.lisyx.LisyxHeaderFocus.focused) {
             runCatching { requester.requestFocus() }
         }
     }
@@ -338,8 +338,11 @@ private fun ModernCatalogRowItem(
     }
 
     LaunchedEffect(isTargetItem) {
-        if (isTargetItem && !isCardFocused) {
+        if (isTargetItem && !isCardFocused && !com.nuvio.tv.lisyx.LisyxHeaderFocus.focused) {
             runCatching { requester.requestFocus() }
+        } else if (isTargetItem && !isCardFocused) {
+            // Lisyx: the header keeps the focus, but the hero still shows this title in full.
+            item.metaPreview?.let { latestOnItemFocus(it) }
         }
     }
 

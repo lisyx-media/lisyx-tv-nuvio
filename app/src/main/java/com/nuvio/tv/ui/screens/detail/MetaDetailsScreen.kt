@@ -1422,6 +1422,9 @@ private fun MetaDetailsContent(
         )
     }
     val isPlayEnabled = playbackAvailability.canStream(meta.apiType, heroVideo?.id ?: meta.id, meta.id, heroVideo)
+    // Lisyx: look the title up in the IPTV server as soon as its page opens.
+    val probePlayback = playbackAvailability.probe
+    LaunchedEffect(meta.apiType, meta.id) { probePlayback(meta.apiType, meta.id) }
     val canPlayEpisode = remember(playbackAvailability, meta.apiType, meta.id) {
         { video: Video -> playbackAvailability.canStream(meta.apiType, video.id, meta.id, video) }
     }

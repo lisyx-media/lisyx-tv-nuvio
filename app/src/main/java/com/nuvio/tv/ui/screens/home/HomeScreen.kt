@@ -74,6 +74,7 @@ private const val HOME_STABLE_GATE_TIMEOUT_MS = 5_000L
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
+    lisyxHomeType: LisyxHomeType? = null,
     onNavigateToDetail: (String, String, String) -> Unit,
     onContinueWatchingClick: (ContinueWatchingItem) -> Unit = { item ->
         onNavigateToDetail(
@@ -93,6 +94,8 @@ fun HomeScreen(
     onNavigateToCatalogSeeAll: (String, String, String) -> Unit = { _, _, _ -> },
     onNavigateToFolderDetail: (String, String) -> Unit = { _, _ -> }
 ) {
+    // Lisyx: Films and Séries are this page limited to one type.
+    remember(lisyxHomeType) { viewModel.applyLisyxHomeType(lisyxHomeType) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     // Home was the only major screen without a lifecycle observer, so nothing ever told it to
@@ -123,10 +126,10 @@ fun HomeScreen(
         uiState.homeLayout != HomeLayout.MODERN ||
             modernPresentation.rows.list.isNotEmpty() ||
             (uiState.heroSectionEnabled && hasHeroContent && !hasCatalogContent && !hasCollectionContent)
-    var showHomeContentWithAnimation by rememberSaveable { mutableStateOf(false) }
-    var hasShownInitialHomeContent by rememberSaveable { mutableStateOf(false) }
+    var showHomeContentWithAnimation by rememberSaveable { mutableStateOf(viewModel.lisyxHomeRevealed) }
+    var hasShownInitialHomeContent by rememberSaveable { mutableStateOf(viewModel.lisyxHomeRevealed) }
     // Once we've shown stable home content, never go back to loading gate.
-    var homeStableGateReleased by rememberSaveable { mutableStateOf(false) }
+    var homeStableGateReleased by rememberSaveable { mutableStateOf(viewModel.lisyxHomeRevealed) }
     // Track that catalog loading has started at least once (isLoading went true→false).
     var catalogLoadingStarted by rememberSaveable { mutableStateOf(false) }
     var posterOptionsTarget by remember { mutableStateOf<HomePosterOptionsTarget?>(null) }
@@ -361,6 +364,7 @@ fun HomeScreen(
                     LaunchedEffect(showHomeContentWithAnimation) {
                         if (showHomeContentWithAnimation) {
                             hasShownInitialHomeContent = true
+                            viewModel.lisyxHomeRevealed = true
                         }
                     }
                     // Keep loading visible during the single-frame gap before animation starts.

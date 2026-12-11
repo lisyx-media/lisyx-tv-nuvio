@@ -59,7 +59,7 @@ class LayoutPreferenceDataStore @Inject constructor(
         private const val DEFAULT_POSTER_CARD_WIDTH_DP = 126
         private const val DEFAULT_POSTER_CARD_HEIGHT_DP = 189
         private const val DEFAULT_POSTER_CARD_CORNER_RADIUS_DP = 12
-        private const val DEFAULT_FOCUSED_POSTER_BACKDROP_EXPAND_DELAY_SECONDS = 3
+        private const val DEFAULT_FOCUSED_POSTER_BACKDROP_EXPAND_DELAY_SECONDS = 4 // Lisyx: let the user browse before a trailer starts
         private const val MIN_FOCUSED_POSTER_BACKDROP_EXPAND_DELAY_SECONDS = 0
     }
 
@@ -195,7 +195,7 @@ class LayoutPreferenceDataStore @Inject constructor(
     }
 
     val hasChosenLayout: Flow<Boolean> = profileFlow { prefs ->
-        prefs[hasChosenKey] ?: false
+        prefs[hasChosenKey] ?: true /* Lisyx: no layout onboarding */
     }
 
     val heroCatalogSelections: Flow<List<String>> = profileFlow { prefs ->
@@ -295,7 +295,7 @@ class LayoutPreferenceDataStore @Inject constructor(
     }
 
     val catalogTypeSuffixEnabled: Flow<Boolean> = profileFlow { prefs ->
-        prefs[catalogTypeSuffixEnabledKey] ?: true
+        prefs[catalogTypeSuffixEnabledKey] ?: false /* Lisyx: titles already say Films or Séries */
     }
 
     val classicFocusGradientEnabled: Flow<Boolean> = profileFlow { prefs ->
@@ -313,15 +313,15 @@ class LayoutPreferenceDataStore @Inject constructor(
     }
 
     val focusedPosterBackdropTrailerEnabled: Flow<Boolean> = profileFlow { prefs ->
-        prefs[focusedPosterBackdropTrailerEnabledKey] ?: false
+        prefs[focusedPosterBackdropTrailerEnabledKey] ?: true /* Lisyx: trailers play on focus */
     }
 
     val focusedPosterBackdropTrailerMuted: Flow<Boolean> = profileFlow { prefs ->
-        prefs[focusedPosterBackdropTrailerMutedKey] ?: true
+        prefs[focusedPosterBackdropTrailerMutedKey] ?: false /* Lisyx: with sound */
     }
 
     val focusedPosterTrailerContinueInDetails: Flow<Boolean> = profileFlow { prefs ->
-        prefs[focusedPosterTrailerContinueInDetailsKey] ?: false
+        prefs[focusedPosterTrailerContinueInDetailsKey] ?: true /* Lisyx: the trailer continues on the details page */
     }
 
     val focusedPosterBackdropTrailerPlaybackTarget: Flow<FocusedPosterTrailerPlaybackTarget> =
@@ -424,7 +424,7 @@ class LayoutPreferenceDataStore @Inject constructor(
     }
 
     val hideCalendar: Flow<Boolean> = profileFlow { prefs ->
-        prefs[hideCalendarKey] ?: false
+        prefs[hideCalendarKey] ?: true /* Lisyx: no calendar */
     }
 
     val nextUpFromFurthestEpisode: StateFlow<Boolean> = profileFlow { prefs ->
@@ -552,7 +552,7 @@ class LayoutPreferenceDataStore @Inject constructor(
 
     suspend fun setLayout(layout: HomeLayout) {
         store().edit { prefs ->
-            val hadChosenLayout = prefs[hasChosenKey] ?: false
+            val hadChosenLayout = prefs[hasChosenKey] ?: true /* Lisyx: no layout onboarding */
             prefs[layoutKey] = layout.name
             if (
                 layout == HomeLayout.MODERN &&

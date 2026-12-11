@@ -23,6 +23,28 @@ class LoggingDataSource(
         (upstream as androidx.media3.common.ByteBufferDataReader).read(buffer, length)
 
     override fun open(dataSpec: DataSpec): Long {
+        // Lisyx: an IPTV portal allows one connection per account and answers 429 until the
+        // previous one is closed on its side. Waiting here keeps the error from the player, whose
+        // retry after a seek can lose the seek position and stall on "starting stream".
+        var attempt = 0
+        while (true) {
+            try {
+                return openOnce(dataSpec)
+            } catch (e: androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                if (e.responseCode != 429 || attempt >= TOO_MANY_REQUESTS_RETRIES) throw e
+                attempt++
+                runCatching { upstream.close() }
+                try {
+                    Thread.sleep(TOO_MANY_REQUESTS_BACKOFF_MS * attempt)
+                } catch (interrupted: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw java.io.InterruptedIOException()
+                }
+            }
+        }
+    }
+
+    private fun openOnce(dataSpec: DataSpec): Long {
         val t0 = SystemClock.elapsedRealtime()
         val uriName = dataSpec.uri.path?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "stream"
         return try {
@@ -45,6 +67,8 @@ class LoggingDataSource(
     companion object {
         private val recentLogs = ConcurrentLinkedDeque<String>()
         private const val MAX_RECENT_LOGS = 50
+        private const val TOO_MANY_REQUESTS_RETRIES = 8
+        private const val TOO_MANY_REQUESTS_BACKOFF_MS = 300L
 
         fun recordEvent(msg: String) {
             recentLogs.addLast(msg)

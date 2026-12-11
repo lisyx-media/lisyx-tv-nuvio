@@ -20,7 +20,9 @@ class ServerStreams @Inject constructor(
     private val repository: ServerRepository,
     private val matcher: ServerMatcher,
     /** Names and describes results with the stream templates when [DebridSettings.formatServerResults] is on. */
-    private val formatter: DebridStreamFormatter? = null
+    private val formatter: DebridStreamFormatter? = null,
+    /** Lisyx: films and series from the IPTV server's VOD. */
+    private val lisyxVod: com.nuvio.tv.lisyx.LisyxVodSource? = null
 ) {
     val revision: Int
         get() = repository.uiState.value.revision
@@ -29,6 +31,7 @@ class ServerStreams @Inject constructor(
 
     fun canServe(type: String, videoId: String): Boolean {
         ServerItemRef.parse(videoId)?.let { ref -> return repository.connection(ref.connectionId)?.enabled == true }
+        if (lisyxVod?.canServe(type, videoId) == true) return true
         val connections = repository.enabledConnections().ifEmpty { return false }
         val request = matcher.request(type, videoId, season = null, episode = null) ?: return false
         return connections.any { matcher.supports(it, request.kind) }
@@ -48,9 +51,10 @@ class ServerStreams @Inject constructor(
             val connection = repository.connection(ref.connectionId) ?: return emptyList()
             return listOf(source(connection, preferred = true) { candidates(ref, templates) })
         }
-        val connections = repository.enabledConnections().ifEmpty { return emptyList() }
-        val request = matcher.request(type, videoId, season, episode) ?: return emptyList()
-        return connections
+        val lisyx = lisyxVod?.sources(type, videoId, season, episode).orEmpty()
+        val connections = repository.enabledConnections().ifEmpty { return lisyx }
+        val request = matcher.request(type, videoId, season, episode) ?: return lisyx
+        return lisyx + connections
             .filter { matcher.supports(it, request.kind) }
             .map { connection ->
                 source(connection, preferred = connection.useCatalogMetadata) {

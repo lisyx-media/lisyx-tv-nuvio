@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.navigation
 
+import androidx.compose.runtime.remember
 import com.nuvio.tv.ui.theme.NuvioMotion
 import com.nuvio.tv.ui.components.PlaybackAvailabilityProvider
 import com.nuvio.tv.ui.components.LocalPlaybackAvailability
@@ -25,6 +26,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
@@ -157,12 +159,17 @@ private fun PlaybackNavHost(
         )
     }
 
+    val lisyxTabs = remember {
+        setOf(Screen.Home.route, Screen.Films.route, Screen.Series.route, Screen.LiveTv.route)
+    }
     NavHost(
         navController = navController,
         startDestination = startDestination,
         enterTransition = {
             val from = initialState.destination.route.orEmpty()
             val to = targetState.destination.route.orEmpty()
+            // Lisyx: the header tabs switch at once, like Desktop's.
+            if (from in lisyxTabs && to in lisyxTabs) return@NavHost EnterTransition.None
             val isAutoPlayNav = targetState.arguments
                 ?.getString("autoPlayNav")
                 ?.toBooleanStrictOrNull() == true
@@ -175,6 +182,7 @@ private fun PlaybackNavHost(
         exitTransition = {
             val from = initialState.destination.route.orEmpty()
             val to = targetState.destination.route.orEmpty()
+            if (from in lisyxTabs && to in lisyxTabs) return@NavHost ExitTransition.None
             val isAutoPlayNav = targetState.arguments
                 ?.getString("autoPlayNav")
                 ?.toBooleanStrictOrNull() == true
@@ -189,6 +197,7 @@ private fun PlaybackNavHost(
         popEnterTransition = {
             val from = initialState.destination.route.orEmpty()
             val to = targetState.destination.route.orEmpty()
+            if (from in lisyxTabs && to in lisyxTabs) return@NavHost EnterTransition.None
             val isAutoPlayNav = initialState.arguments
                 ?.getString("autoPlayNav")
                 ?.toBooleanStrictOrNull() == true
@@ -201,6 +210,7 @@ private fun PlaybackNavHost(
         popExitTransition = {
             val from = initialState.destination.route.orEmpty()
             val to = targetState.destination.route.orEmpty()
+            if (from in lisyxTabs && to in lisyxTabs) return@NavHost ExitTransition.None
             val isAutoPlayNav = initialState.arguments
                 ?.getString("autoPlayNav")
                 ?.toBooleanStrictOrNull() == true
@@ -236,102 +246,118 @@ private fun PlaybackNavHost(
             )
         }
 
-        rootComposable(Screen.Home.route) {
-            fun createContinueWatchingRoute(
-                item: ContinueWatchingItem,
-                manualSelection: Boolean = false,
-                startFromBeginning: Boolean = false
-            ): String {
-                return when (item) {
-                    is ContinueWatchingItem.InProgress -> Screen.Stream.createRoute(
-                        videoId = item.progress.videoId,
-                        contentType = item.progress.contentType,
-                        title = item.progress.name,
-                        poster = item.progress.poster,
-                        backdrop = item.progress.backdrop,
-                        logo = item.progress.logo,
-                        season = item.progress.season,
-                        episode = item.progress.episode,
-                        episodeName = item.progress.episodeTitle,
-                        genres = null,
-                        year = null,
-                        contentId = item.progress.contentId,
-                        contentName = item.progress.name,
-                        runtime = null,
-                        manualSelection = manualSelection,
-                        returnToDetailOnBack = item.progress.contentType.equals("series", ignoreCase = true),
-                        returnToHomeOnBack = true,
-                        startFromBeginning = startFromBeginning,
-                        contentLanguage = item.contentLanguage
-                    )
-                    is ContinueWatchingItem.NextUp -> Screen.Stream.createRoute(
-                        videoId = item.info.videoId,
-                        contentType = item.info.contentType,
-                        title = item.info.name,
-                        poster = item.info.poster,
-                        backdrop = item.info.backdrop,
-                        logo = item.info.logo,
-                        season = item.info.season,
-                        episode = item.info.episode,
-                        episodeName = item.info.episodeTitle,
-                        genres = null,
-                        year = null,
-                        contentId = item.info.contentId,
-                        contentName = item.info.name,
-                        runtime = null,
-                        manualSelection = manualSelection,
-                        returnToDetailOnBack = item.info.contentType.equals("series", ignoreCase = true),
-                        returnToHomeOnBack = true,
-                        startFromBeginning = startFromBeginning,
-                        contentLanguage = item.info.contentLanguage
-                    )
-                }
-            }
-
-            HomeScreen(
-                onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
-                    val heroBackdrop = HeroBackdropState.consumeAndClear()
-                    navController.navigate(
-                        Screen.Detail.createRoute(
-                            itemId = itemId,
-                            itemType = itemType,
-                            addonBaseUrl = addonBaseUrl,
-                            heroBackdropUrl = heroBackdrop
+        // Lisyx: Accueil, Films and Séries share the home page, each limited to its type.
+        for ((lisyxRoute, lisyxType) in listOf(
+            Screen.Home.route to null,
+            Screen.Films.route to com.nuvio.tv.ui.screens.home.LisyxHomeType.MOVIE,
+            Screen.Series.route to com.nuvio.tv.ui.screens.home.LisyxHomeType.SERIES,
+        )) {
+            rootComposable(lisyxRoute) {
+                fun createContinueWatchingRoute(
+                    item: ContinueWatchingItem,
+                    manualSelection: Boolean = false,
+                    startFromBeginning: Boolean = false
+                ): String {
+                    return when (item) {
+                        is ContinueWatchingItem.InProgress -> Screen.Stream.createRoute(
+                            videoId = item.progress.videoId,
+                            contentType = item.progress.contentType,
+                            title = item.progress.name,
+                            poster = item.progress.poster,
+                            backdrop = item.progress.backdrop,
+                            logo = item.progress.logo,
+                            season = item.progress.season,
+                            episode = item.progress.episode,
+                            episodeName = item.progress.episodeTitle,
+                            genres = null,
+                            year = null,
+                            contentId = item.progress.contentId,
+                            contentName = item.progress.name,
+                            runtime = null,
+                            manualSelection = manualSelection,
+                            returnToDetailOnBack = item.progress.contentType.equals("series", ignoreCase = true),
+                            returnToHomeOnBack = true,
+                            startFromBeginning = startFromBeginning,
+                            contentLanguage = item.contentLanguage
                         )
-                    )
-                },
-                onContinueWatchingClick = onContinueWatchingClick@{ item ->
-                    if (!playbackAvailability.canStream(item)) {
-                        Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
-                        return@onContinueWatchingClick
+                        is ContinueWatchingItem.NextUp -> Screen.Stream.createRoute(
+                            videoId = item.info.videoId,
+                            contentType = item.info.contentType,
+                            title = item.info.name,
+                            poster = item.info.poster,
+                            backdrop = item.info.backdrop,
+                            logo = item.info.logo,
+                            season = item.info.season,
+                            episode = item.info.episode,
+                            episodeName = item.info.episodeTitle,
+                            genres = null,
+                            year = null,
+                            contentId = item.info.contentId,
+                            contentName = item.info.name,
+                            runtime = null,
+                            manualSelection = manualSelection,
+                            returnToDetailOnBack = item.info.contentType.equals("series", ignoreCase = true),
+                            returnToHomeOnBack = true,
+                            startFromBeginning = startFromBeginning,
+                            contentLanguage = item.info.contentLanguage
+                        )
                     }
-                    navController.navigate(createContinueWatchingRoute(item))
-                },
-                onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginning@{ item ->
-                    if (!playbackAvailability.canStream(item)) {
-                        Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
-                        return@onContinueWatchingStartFromBeginning
-                    }
-                    navController.navigate(
-                        createContinueWatchingRoute(item, startFromBeginning = true)
-                    )
-                },
-                onContinueWatchingPlayManually = onContinueWatchingPlayManually@{ item ->
-                    if (!playbackAvailability.canStream(item)) {
-                        Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
-                        return@onContinueWatchingPlayManually
-                    }
-                    navController.navigate(
-                        createContinueWatchingRoute(item, manualSelection = true)
-                    )
-                },
-                onNavigateToCatalogSeeAll = { catalogId, addonId, type ->
-                    navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
-                },
-                onNavigateToFolderDetail = { collectionId, folderId ->
-                    navController.navigate(Screen.FolderDetail.createRoute(collectionId, folderId))
                 }
-            )
+
+                // Films and Séries reuse the home's catalogs instead of loading the 35 rows a second
+                // and third time: one HomeViewModel for the three tabs keeps the Fire TV's memory down.
+                val homeEntry = remember(lisyxRoute) {
+                    if (lisyxRoute == Screen.Home.route) null
+                    else runCatching { navController.getBackStackEntry(Screen.Home.route) }.getOrNull()
+                }
+                HomeScreen(
+                    viewModel = if (homeEntry != null) androidx.hilt.navigation.compose.hiltViewModel(homeEntry)
+                    else androidx.hilt.navigation.compose.hiltViewModel(),
+                    lisyxHomeType = lisyxType,
+                    onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
+                        val heroBackdrop = HeroBackdropState.consumeAndClear()
+                        navController.navigate(
+                            Screen.Detail.createRoute(
+                                itemId = itemId,
+                                itemType = itemType,
+                                addonBaseUrl = addonBaseUrl,
+                                heroBackdropUrl = heroBackdrop
+                            )
+                        )
+                    },
+                    onContinueWatchingClick = onContinueWatchingClick@{ item ->
+                        if (!playbackAvailability.canStream(item)) {
+                            Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
+                            return@onContinueWatchingClick
+                        }
+                        navController.navigate(createContinueWatchingRoute(item))
+                    },
+                    onContinueWatchingStartFromBeginning = onContinueWatchingStartFromBeginning@{ item ->
+                        if (!playbackAvailability.canStream(item)) {
+                            Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
+                            return@onContinueWatchingStartFromBeginning
+                        }
+                        navController.navigate(
+                            createContinueWatchingRoute(item, startFromBeginning = true)
+                        )
+                    },
+                    onContinueWatchingPlayManually = onContinueWatchingPlayManually@{ item ->
+                        if (!playbackAvailability.canStream(item)) {
+                            Toast.makeText(context, R.string.playback_unavailable_message, Toast.LENGTH_SHORT).show()
+                            return@onContinueWatchingPlayManually
+                        }
+                        navController.navigate(
+                            createContinueWatchingRoute(item, manualSelection = true)
+                        )
+                    },
+                    onNavigateToCatalogSeeAll = { catalogId, addonId, type ->
+                        navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
+                    },
+                    onNavigateToFolderDetail = { collectionId, folderId ->
+                        navController.navigate(Screen.FolderDetail.createRoute(collectionId, folderId))
+                    }
+                )
+            }
         }
 
         composable(
@@ -1335,10 +1361,12 @@ private fun PlaybackNavHost(
                     navController.navigate(
                         Screen.Player.createRoute(
                             streamUrl = playback.url,
-                            title = playback.channel.name,
+                            title = playback.title,
                             streamName = playback.channel.name,
                             headers = com.nuvio.tv.lisyx.LisyxPortals.streamHeaders,
-                            contentType = "tv",
+                            // The channel's other qualities appear in the player's sources.
+                            contentId = playback.sourcesId,
+                            contentType = "channel",
                             contentName = playback.channel.name,
                             logo = playback.channel.logo,
                         )
@@ -1533,22 +1561,19 @@ private fun PlaybackNavHost(
             }
         }
 
+        // Lisyx: no Nuvio account; the route only goes back.
         composable(Screen.Account.route) {
-            AuthQrSignInScreen(
-                onBackPress = { navController.popBackStack() }
-            )
+            LaunchedEffect(Unit) { navController.popBackStack() }
         }
 
+        // Lisyx: no Nuvio account; the route only goes back.
         composable(Screen.AuthSignIn.route) {
-            AuthQrSignInScreen(
-                onBackPress = { navController.popBackStack() }
-            )
+            LaunchedEffect(Unit) { navController.popBackStack() }
         }
 
+        // Lisyx: no Nuvio account; the route only goes back.
         composable(Screen.AuthQrSignIn.route) {
-            AuthQrSignInScreen(
-                onBackPress = { navController.popBackStack() }
-            )
+            LaunchedEffect(Unit) { navController.popBackStack() }
         }
 
         composable(Screen.LayoutSettings.route) {
