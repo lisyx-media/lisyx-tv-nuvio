@@ -29,7 +29,10 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          submodules: recursive
+
+      # Only lisyx-core: libmpv-android is a leftover Nuvio gitlink with no URL and is not built.
+      - name: Check out lisyx-core
+        run: git submodule update --init --depth 1 lisyx-core
 
       - name: Check the tag matches version.properties
         run: |
