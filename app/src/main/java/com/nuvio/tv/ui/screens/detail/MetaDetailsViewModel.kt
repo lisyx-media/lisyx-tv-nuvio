@@ -1702,7 +1702,9 @@ class MetaDetailsViewModel @Inject constructor(
         if (enrichment != null && settings.useArtwork) {
             updated = updated.copy(
                 background = enrichment.backdrop ?: updated.background,
-                logo = enrichment.logo ?: updated.logo
+                logo = enrichment.logo ?: updated.logo,
+                // Lisyx: the TMDB poster is in the user's language, the addon's is usually English.
+                poster = enrichment.poster ?: updated.poster
             )
         }
 

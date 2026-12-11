@@ -42,7 +42,8 @@ class MetaRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: AddonApi,
     private val addonRepository: AddonRepository,
-    private val serverCatalog: ServerCatalog
+    private val serverCatalog: ServerCatalog,
+    private val lisyxTmdbMeta: com.nuvio.tv.lisyx.LisyxTmdbMeta? = null
 ) : MetaRepository {
     companion object {
         private const val TAG = "MetaRepository"
@@ -151,6 +152,10 @@ class MetaRepositoryImpl @Inject constructor(
             emitAll(getMetaFromAllAddons(type, id))
             return@flow
         }
+        lisyxTmdbMetaOrNull(type, id)?.let {
+            emit(NetworkResult.Success(it))
+            return@flow
+        }
         val requestedType = type.trim()
         val inferredType = inferCanonicalType(requestedType, id)
 
@@ -237,6 +242,20 @@ class MetaRepositoryImpl @Inject constructor(
         }
     }
 
+    /** Lisyx: titles come from TMDB in the user's language, as on Desktop. Null falls back to addons. */
+    private suspend fun lisyxTmdbMetaOrNull(type: String, id: String): Meta? {
+        val source = lisyxTmdbMeta ?: return null
+        if (!source.handles(id)) return null
+        return try {
+            source.meta(type, id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "TMDB meta failed for $type/$id: ${e.message}")
+            null
+        }
+    }
+
     override fun getMetaFromAllAddons(
         type: String,
         id: String,
@@ -244,6 +263,10 @@ class MetaRepositoryImpl @Inject constructor(
     ): Flow<NetworkResult<Meta>> = flow {
         ServerItemRef.parse(id)?.let { ref ->
             emitAll(serverMeta(ref))
+            return@flow
+        }
+        lisyxTmdbMetaOrNull(type, id)?.let {
+            emit(NetworkResult.Success(it))
             return@flow
         }
         val cacheKey = metaLookupCacheKey(type, id)

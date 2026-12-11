@@ -493,7 +493,13 @@ class TmdbMetadataService(
                     collectionName = collectionName,
                     originalTitle = originalTitle,
                     alternativeTitles = altTitles,
-                    trailers = trailers
+                    trailers = trailers,
+                    seasonNumbers = details?.seasons.orEmpty()
+                        .filter { (it.seasonNumber ?: 0) > 0 && (it.episodeCount ?: 0) > 0 }
+                        .mapNotNull { it.seasonNumber }
+                        .distinct()
+                        .sorted(),
+                    released = (details?.releaseDate ?: details?.firstAirDate)?.takeIf { it.isNotBlank() }
                 )
                 enrichmentCache[cacheKey] = enrichment
                 requestDeferred.complete(enrichment)
@@ -1676,7 +1682,10 @@ data class TmdbEnrichment(
     val collectionName: String?,
     val originalTitle: String? = null,
     val alternativeTitles: List<String> = emptyList(),
-    val trailers: List<MetaTrailer> = emptyList()
+    val trailers: List<MetaTrailer> = emptyList(),
+    /** Regular seasons that have episodes, for series (Lisyx builds the episode list from TMDB). */
+    val seasonNumbers: List<Int> = emptyList(),
+    val released: String? = null
 )
 
 data class TmdbEpisodeEnrichment(

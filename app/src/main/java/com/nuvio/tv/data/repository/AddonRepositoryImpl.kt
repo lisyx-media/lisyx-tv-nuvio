@@ -230,7 +230,11 @@ class AddonRepositoryImpl(
             preferences.userSetNames,
             preferences.addonEnabledStates,
             manifestCacheRevision
-        ) { urls, names, enabledStates, _ -> Triple(urls, names, enabledStates) }
+        ) { urls, names, enabledStates, _ ->
+            // Lisyx: titles come from TMDB (LisyxTmdbMeta), as on Desktop. Cinemeta, installed by
+            // NuvioTV builds, would only add English posters and requests.
+            Triple(urls.filterNot { it.contains("cinemeta", ignoreCase = true) }, names, enabledStates)
+        }
         .flatMapLatest { (urls, userNames, enabledStates) ->
             flow {
                 if (urls.isEmpty()) {
