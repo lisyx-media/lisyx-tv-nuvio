@@ -120,14 +120,30 @@ val useLocalFfmpegDecoder = truthy(
         ?: env("USE_LOCAL_FFMPEG_DECODER")
         ?: localProperties.getProperty("USE_LOCAL_FFMPEG_DECODER")
 )
-val releaseStoreFilePath = env("NUVIO_RELEASE_STORE_FILE")
-    ?: localProperties.getProperty("NUVIO_RELEASE_STORE_FILE")
-val releaseKeyAliasValue = env("NUVIO_RELEASE_KEY_ALIAS")
-    ?: localProperties.getProperty("NUVIO_RELEASE_KEY_ALIAS", "nuviotv")
-val releaseKeyPasswordValue = env("NUVIO_RELEASE_KEY_PASSWORD")
-    ?: localProperties.getProperty("NUVIO_RELEASE_KEY_PASSWORD", "815787")
-val releaseStorePasswordValue = env("NUVIO_RELEASE_STORE_PASSWORD")
-    ?: localProperties.getProperty("NUVIO_RELEASE_STORE_PASSWORD", "815787")
+// Lisyx: the release key lives outside the repository, in ~/.lisyx (see scripts/lisyx-release.sh).
+val lisyxSigningProperties = Properties().apply {
+    val file = File(System.getProperty("user.home"), ".lisyx/lisyx-tv-signing.properties")
+    if (file.exists()) file.inputStream().use(::load)
+}
+fun signingProperty(name: String, default: String? = null): String? = env(name)
+    ?: lisyxSigningProperties.getProperty(name)
+    ?: localProperties.getProperty(name, default)
+val releaseStoreFilePath = signingProperty("NUVIO_RELEASE_STORE_FILE")
+val releaseKeyAliasValue = signingProperty("NUVIO_RELEASE_KEY_ALIAS", "nuviotv")
+val releaseKeyPasswordValue = signingProperty("NUVIO_RELEASE_KEY_PASSWORD", "815787")
+val releaseStorePasswordValue = signingProperty("NUVIO_RELEASE_STORE_PASSWORD", "815787")
+
+// Lisyx: one version for the whole app, in version.properties. Tags carry it as vX.Y.Z[-beta.N].
+val lisyxVersionName: String = Properties().apply {
+    rootProject.file("version.properties").inputStream().use(::load)
+}.getProperty("LISYX_VERSION_NAME")
+// 0.1.0-beta.3 -> 10003, 0.1.0 -> 10099: every beta of a version sorts below its stable build.
+val lisyxVersionCode: Int = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$""").matchEntire(lisyxVersionName)
+    ?.destructured
+    ?.let { (major, minor, patch, beta) ->
+        major.toInt() * 1_000_000 + minor.toInt() * 10_000 + patch.toInt() * 100 + (beta.toIntOrNull() ?: 99)
+    }
+    ?: error("version.properties: LISYX_VERSION_NAME must look like 0.1.0 or 0.1.0-beta.1, not $lisyxVersionName")
 
 android {
     namespace = "com.nuvio.tv"
@@ -139,8 +155,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1085
-        versionName = "1.2.0-beta.6"
+        versionCode = lisyxVersionCode
+        versionName = lisyxVersionName
 
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
         buildConfigField("String", "INTRODB_API_URL", "\"${localProperties.getProperty("INTRODB_API_URL", "")}\"")

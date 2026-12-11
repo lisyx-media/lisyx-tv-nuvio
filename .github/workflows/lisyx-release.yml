@@ -1,0 +1,102 @@
+name: Lisyx TV release
+
+# Pushing a tag vX.Y.Z or vX.Y.Z-beta.N (scripts/lisyx-release.sh does it) builds the signed
+# APKs and publishes the GitHub release that installed apps update from.
+# A -beta.N tag becomes a pre-release: only the beta channel sees it.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lisyx-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Check the tag matches version.properties
+        run: |
+          version="$(sed -n 's/^LISYX_VERSION_NAME=//p' version.properties)"
+          if [[ "v${version}" != "${TAG}" ]]; then
+            echo "version.properties says ${version}, but the tag is ${TAG}." >&2
+            exit 1
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Write signing and build properties
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          KEYSTORE_BASE64: ${{ secrets.LISYX_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.LISYX_KEYSTORE_PASSWORD }}
+        run: |
+          for name in TMDB_API_KEY KEYSTORE_BASE64 KEYSTORE_PASSWORD; do
+            [[ -n "${!name}" ]] || { echo "Missing repository secret for ${name}." >&2; exit 1; }
+          done
+          keystore="${RUNNER_TEMP}/lisyx-tv-release.jks"
+          printf '%s' "${KEYSTORE_BASE64}" | base64 --decode > "${keystore}"
+          {
+            echo "TMDB_API_KEY=${TMDB_API_KEY}"
+            echo "DOVI_NATIVE_ENABLED=false"
+            echo "DOVI_EXTRACTOR_HOOK_READY=false"
+            echo "DOVI_ENABLE_REAL_LINK=false"
+            echo "USE_LOCAL_FFMPEG_DECODER=false"
+            echo "NUVIO_RELEASE_STORE_FILE=${keystore}"
+            echo "NUVIO_RELEASE_KEY_ALIAS=lisyx-tv"
+            echo "NUVIO_RELEASE_KEY_PASSWORD=${KEYSTORE_PASSWORD}"
+            echo "NUVIO_RELEASE_STORE_PASSWORD=${KEYSTORE_PASSWORD}"
+          } > local.properties
+
+      - name: Fetch Usenet native prebuilts
+        run: python3 native/usenet/scripts/fetch_prebuilts.py
+
+      - name: Build release APKs
+        run: ./gradlew :app:assembleFullRelease --stacktrace
+
+      - name: Publish the GitHub release
+        run: |
+          version="${TAG#v}"
+          mkdir -p dist
+          for apk in app/build/outputs/apk/full/release/*.apk; do
+            abi="$(basename "${apk}" .apk | sed -E 's/^app-full-(.*)-release$/\1/')"
+            cp "${apk}" "dist/lisyx-tv-${version}-${abi}.apk"
+          done
+          ls -l dist
+
+          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${TAG}^" 2>/dev/null || true)"
+          if [[ -n "${previous}" ]]; then
+            git log --no-merges --format='- %s' "${previous}..${TAG}" | grep -v '^- Release Lisyx TV ' > notes.md || true
+          fi
+          [[ -s notes.md ]] || echo "Première version de Lisyx TV." > notes.md
+
+          flags=()
+          [[ "${version}" == *-beta.* ]] && flags+=(--prerelease) || flags+=(--latest)
+          gh release create "${TAG}" dist/*.apk \
+            --title "Lisyx TV ${TAG}" \
+            --notes-file notes.md \
+            --verify-tag \
+            "${flags[@]}"
