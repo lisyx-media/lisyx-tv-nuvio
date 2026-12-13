@@ -49,6 +49,7 @@ scripts/*
 !scripts/release-metadata.sh
 !scripts/release_beta.py
 !scripts/lisyx-release.sh
+!scripts/lisyx-dev.sh
 !scripts/tests/
 !scripts/tests/*.py
 /supabase
