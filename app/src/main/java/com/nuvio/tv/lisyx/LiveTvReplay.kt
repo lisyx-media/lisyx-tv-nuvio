@@ -123,7 +123,7 @@ internal fun LiveTvReplayChannels(
                     ChannelLogoTile(channel, Modifier.size(width = 76.dp, height = 48.dp).clip(RoundedCornerShape(9.dp)), logoFraction = 0.8f)
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = channel.name,
+                            text = channel.displayName,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -176,7 +176,7 @@ internal fun LiveTvArchivePage(
             ChannelLogoTile(channel, Modifier.size(width = 84.dp, height = 52.dp).clip(RoundedCornerShape(10.dp)), logoFraction = 0.8f)
             Column {
                 Text(
-                    text = channel.name,
+                    text = channel.displayName,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = NuvioTheme.colors.TextPrimary,

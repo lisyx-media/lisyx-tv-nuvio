@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -212,7 +213,8 @@ fun IptvSettingsContent(
                 LisyxPortalField.Mac -> null
             }
         } else null
-        LisyxTextDialog(
+        // Lisyx: one dialog per field, or the next field reopens with the text typed in the previous one.
+        key(field) { LisyxTextDialog(
             title = stringResource(title),
             initialValue = value,
             placeholder = placeholder,
@@ -232,7 +234,7 @@ fun IptvSettingsContent(
                     viewModel.save()
                 }
             },
-        )
+        ) }
     }
 }
 

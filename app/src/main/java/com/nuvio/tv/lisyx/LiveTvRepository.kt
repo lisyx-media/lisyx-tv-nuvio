@@ -156,7 +156,8 @@ class LiveTvRepository @Inject constructor(
     @OptIn(ExperimentalSerializationApi::class)
     private suspend fun store(server: LisyServer, channels: List<LiveTvChannel>) = withContext(Dispatchers.IO) {
         val directory = directory(server)
-        directory.deleteRecursively()
+        // Only the current server's lineup is kept: drop those of servers used before.
+        root.listFiles { file -> file.isDirectory }?.forEach { it.deleteRecursively() }
         directory.mkdirs()
         val byCountry = channels.groupBy { it.country }
         for ((country, list) in byCountry) {

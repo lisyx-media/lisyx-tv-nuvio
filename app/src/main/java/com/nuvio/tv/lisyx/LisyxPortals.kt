@@ -25,7 +25,18 @@ object LisyxPortals {
         }
     }
 
-    fun portal(server: LisyServer): LisyPortal = LisyPortal(
+    private var shared: Pair<LisyServer, LisyPortal>? = null
+
+    /**
+     * One portal client, so one session, per server for the whole app. Some portals keep a single
+     * session per MAC: a second handshake silently empties the answers of both (no channels, no guide,
+     * no replay, no VOD) for several minutes.
+     */
+    @Synchronized
+    fun portal(server: LisyServer): LisyPortal =
+        shared?.takeIf { it.first == server }?.second ?: create(server).also { shared = server to it }
+
+    private fun create(server: LisyServer): LisyPortal = LisyPortal(
         server = server,
         http = http,
         readResponse = { response, _ -> response.bodyAsText() },

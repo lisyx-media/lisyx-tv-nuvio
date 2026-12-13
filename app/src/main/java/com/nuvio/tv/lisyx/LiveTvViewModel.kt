@@ -113,6 +113,8 @@ class LiveTvViewModel @Inject constructor(
                     mutableState.value = LiveTvState.NoPortal
                     return@collectLatest
                 }
+                // A new server must not show the previous one's channels while its own load.
+                mutableState.value = LiveTvState.Loading
                 val clients = Portals(server).also { portals = it }
                 reload.collectLatest {
                     store.country.collectLatest { country -> show(clients, country) }

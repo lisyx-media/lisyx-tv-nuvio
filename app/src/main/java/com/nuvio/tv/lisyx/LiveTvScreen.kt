@@ -558,7 +558,7 @@ private fun LiveHero(
         Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = channel.name,
+                    text = channel.displayName,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = NuvioTheme.colors.TextPrimary,
@@ -642,7 +642,7 @@ private fun ChannelActions(
     onQuality: () -> Unit,
     onFavorite: () -> Unit,
 ) {
-    NuvioDialog(onDismiss = onDismiss, title = channel.name, width = 520.dp) {
+    NuvioDialog(onDismiss = onDismiss, title = channel.displayName, width = 520.dp) {
         val first = remember { FocusRequester() }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -822,7 +822,7 @@ private fun ChannelCard(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = channel.name,
+                text = channel.displayName,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = if (focused) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary,
@@ -877,7 +877,7 @@ private fun QualityDialog(
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
 ) {
-    NuvioDialog(onDismiss = onDismiss, title = stringResource(R.string.lisyx_tv_quality), subtitle = channel.name, width = 520.dp) {
+    NuvioDialog(onDismiss = onDismiss, title = stringResource(R.string.lisyx_tv_quality), subtitle = channel.displayName, width = 520.dp) {
         val first = remember { FocusRequester() }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
         val options = listOf<Pair<String?, String>>(null to stringResource(R.string.lisyx_tv_quality_auto)) +
@@ -997,7 +997,7 @@ internal fun ChannelLogoTile(
     ) {
         if (!logoLoaded) {
             Text(
-                text = channel.name,
+                text = channel.displayName,
                 style = MaterialTheme.typography.labelLarge,
                 color = NuvioTheme.colors.TextPrimary,
                 maxLines = 2,

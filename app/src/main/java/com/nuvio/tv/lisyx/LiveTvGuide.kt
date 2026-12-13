@@ -290,7 +290,7 @@ private fun GuideRow(
             ) {
                 ChannelLogoTile(channel, Modifier.size(width = 58.dp, height = 40.dp).clip(RoundedCornerShape(8.dp)), logoFraction = 0.8f)
                 Text(
-                    text = if (opening) stringResource(R.string.lisyx_tv_opening) else channel.name,
+                    text = if (opening) stringResource(R.string.lisyx_tv_opening) else channel.displayName,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -454,7 +454,7 @@ private fun ProgrammeSheet(
     }
     val opening by viewModel.opening.collectAsStateWithLifecycle()
     val openFailed by viewModel.openFailed.collectAsStateWithLifecycle()
-    NuvioDialog(onDismiss = onDismiss, title = program.name, subtitle = channel.name, width = 680.dp) {
+    NuvioDialog(onDismiss = onDismiss, title = program.name, subtitle = channel.displayName, width = 680.dp) {
         val action = remember { FocusRequester() }
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {

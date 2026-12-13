@@ -49,6 +49,19 @@ class LisyxVodSource @Inject constructor(
     val availability: StateFlow<Map<String, Boolean>> = checked
     private val probing = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
+    init {
+        // Lisyx: a new server starts from scratch. What the previous one had, or lacked, says nothing about it.
+        scope.launch {
+            server.collect {
+                checked.value = emptyMap()
+                mutex.withLock {
+                    portal = null
+                    matches.clear()
+                }
+            }
+        }
+    }
+
     private fun handles(type: String, videoId: String) =
         type in setOf("movie", "series") && (videoId.startsWith("tmdb:") || videoId.startsWith("tt"))
 
