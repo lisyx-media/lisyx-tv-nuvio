@@ -93,4 +93,10 @@
     <string name="lisyx_tv_view_replays">Voir les replays</string>
     <string name="lisyx_tv_favorites_only">Favoris ✓</string>
     <string name="lisyx_tv_hold_hint_short">Maintenir OK : qualité, replay, favoris</string>
+    <string name="lisyx_iptv_expires">Expire le %1$s</string>
+    <string name="lisyx_iptv_expiry">Fin de l’abonnement</string>
+    <string name="lisyx_iptv_expiry_loading">Vérification de l’abonnement…</string>
+    <string name="lisyx_iptv_expiry_unknown">Le serveur n’indique pas sa date de fin</string>
+    <string name="lisyx_iptv_add_soon">Plusieurs serveurs arrivent bientôt</string>
+    <string name="lisyx_iptv_details_hint">Modifier son nom, son adresse ou sa MAC</string>
 </resources>

@@ -22,6 +22,9 @@ data class IptvSettingsState(
     val saving: Boolean = false,
     val invalidField: LisyxPortalField? = null,
     val status: IptvStatus? = null,
+    /** The subscription end, formatted for display; null while unknown. */
+    val expiry: String? = null,
+    val expiryLoading: Boolean = false,
 )
 
 enum class IptvStatus { Connected, Unreachable, Removed }
@@ -45,6 +48,21 @@ class IptvSettingsViewModel @Inject constructor(
                     mac = server?.mac.orEmpty(),
                 )
             }
+            server?.let { loadExpiry(it) }
+        }
+    }
+
+    private fun loadExpiry(server: LisyServer) {
+        mutableState.update { it.copy(expiryLoading = true, expiry = null) }
+        viewModelScope.launch {
+            val raw = try {
+                LisyxPortals.portal(server).accountExpiry()
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Throwable) {
+                null
+            }
+            mutableState.update { it.copy(expiryLoading = false, expiry = raw?.let(::formatExpiry)) }
         }
     }
 
@@ -80,6 +98,7 @@ class IptvSettingsViewModel @Inject constructor(
                     status = if (reachable) IptvStatus.Connected else IptvStatus.Unreachable,
                 )
             }
+            if (reachable) loadExpiry(server)
         }
     }
 
@@ -94,4 +113,15 @@ class IptvSettingsViewModel @Inject constructor(
             }
         }
     }
+}
+
+/** "January 5, 2027, 12:39 pm" or "2027-01-05 12:39:00" becomes "5 janvier 2027" in the app's language. */
+internal fun formatExpiry(raw: String): String {
+    val patterns = listOf("MMMM d, yyyy, h:mm a", "MMMM d, yyyy h:mm a", "MMMM d, yyyy", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd")
+    for (pattern in patterns) {
+        val parser = java.text.SimpleDateFormat(pattern, java.util.Locale.US).apply { isLenient = false }
+        val date = runCatching { parser.parse(raw.trim()) }.getOrNull() ?: continue
+        return java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG, java.util.Locale.getDefault()).format(date)
+    }
+    return raw.trim()
 }

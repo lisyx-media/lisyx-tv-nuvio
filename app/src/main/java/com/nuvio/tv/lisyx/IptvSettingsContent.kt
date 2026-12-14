@@ -3,6 +3,7 @@
 package com.nuvio.tv.lisyx
 
 import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Save
@@ -63,9 +65,10 @@ import com.nuvio.tv.ui.screens.settings.SettingsGroupCard
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 /**
- * Settings → IPTV, also shown in the TV tab without a server. With no server there is only
- * "Ajouter un serveur", which walks through name, address and MAC (the keyboard's Next goes on
- * to the following field) and then connects. Several servers can come later.
+ * Settings → IPTV, also shown in the TV tab without a server. It lists the servers by name with
+ * their subscription end; OK on one opens all its details to change them. "Ajouter un serveur"
+ * walks through name, address and MAC (the keyboard's Next goes on to the following field) and
+ * then connects. It stays greyed out once a server exists, until several servers are supported.
  */
 @Composable
 fun IptvSettingsContent(
@@ -77,8 +80,24 @@ fun IptvSettingsContent(
     /** True while adding a server: each field's keyboard Next opens the following one. */
     var walkthrough by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    /** True while the saved server's details are open. */
+    var details by remember { mutableStateOf(false) }
     val notSet = stringResource(R.string.mdblist_not_set)
-    val showForm = state.configured || adding
+    val showForm = adding || (details && state.configured)
+    val expiryText = when {
+        state.expiryLoading -> stringResource(R.string.lisyx_iptv_expiry_loading)
+        state.expiry != null -> stringResource(R.string.lisyx_iptv_expires, state.expiry!!)
+        else -> stringResource(R.string.lisyx_iptv_expiry_unknown)
+    }
+    // A new server that connected goes back to the list, where it now appears.
+    LaunchedEffect(state.configured) { if (state.configured) adding = false }
+    // A removed server leaves nothing to show details of.
+    LaunchedEffect(state.configured) { if (!state.configured) details = false }
+    BackHandler(enabled = showForm && editing == null) {
+        if (adding && !state.configured) viewModel.reset()
+        adding = false
+        details = false
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SettingsDetailHeader(
@@ -119,18 +138,34 @@ fun IptvSettingsContent(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (!showForm) {
+                    if (state.configured) {
+                        item(key = "iptv_server") {
+                            SettingsActionRow(
+                                title = state.name.ifBlank { notSet },
+                                subtitle = expiryText,
+                                leadingIcon = Icons.Default.Dns,
+                                onClick = { details = true },
+                                modifier = Modifier
+                                    .padding(top = NuvioTheme.spacing.xxs)
+                                    .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier),
+                            )
+                        }
+                    }
                     item(key = "iptv_add") {
                         SettingsActionRow(
                             title = stringResource(R.string.lisyx_iptv_add),
-                            subtitle = stringResource(R.string.lisyx_iptv_add_hint),
+                            // One server for now: adding a second one comes later.
+                            subtitle = stringResource(
+                                if (state.configured) R.string.lisyx_iptv_add_soon else R.string.lisyx_iptv_add_hint
+                            ),
                             leadingIcon = Icons.Default.Add,
-                            enabled = state.loaded,
+                            enabled = state.loaded && !state.configured,
                             onClick = {
                                 adding = true
                                 walkthrough = true
                                 editing = LisyxPortalField.Name
                             },
-                            modifier = Modifier
+                            modifier = if (state.configured) Modifier else Modifier
                                 .padding(top = NuvioTheme.spacing.xxs)
                                 .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier),
                         )
@@ -167,6 +202,20 @@ fun IptvSettingsContent(
                         onClick = { walkthrough = false; editing = LisyxPortalField.Mac },
                     )
                 }
+                if (state.configured) {
+                    item(key = "iptv_expiry") {
+                        SettingsActionRow(
+                            title = stringResource(R.string.lisyx_iptv_expiry),
+                            subtitle = null,
+                            value = when {
+                                state.expiryLoading -> stringResource(R.string.lisyx_iptv_expiry_loading)
+                                else -> state.expiry ?: stringResource(R.string.lisyx_iptv_expiry_unknown)
+                            },
+                            leadingIcon = Icons.Default.Event,
+                            onClick = {},
+                        )
+                    }
+                }
                 item(key = "iptv_save") {
                     SettingsActionRow(
                         title = stringResource(
@@ -187,6 +236,7 @@ fun IptvSettingsContent(
                         leadingIcon = Icons.Default.Delete,
                         onClick = {
                             adding = false
+                            details = false
                             if (state.configured) viewModel.remove() else viewModel.reset()
                         },
                     )

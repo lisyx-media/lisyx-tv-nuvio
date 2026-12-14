@@ -2755,9 +2755,8 @@ private fun LisyxTopBarScaffold(
                     LisyxHeaderTab(
                         label = tabLabels.getValue(route),
                         selected = selectedRoute == route,
+                        // A tab opens only when OK confirms it; moving across the header opens nothing.
                         onClick = { go(route) },
-                        // Like Desktop's header: moving onto a tab opens it, without pressing OK.
-                        onFocused = { if (selectedRoute != route) go(route) },
                         modifier = Modifier.focusRequester(requesters.getValue(route))
                     )
                     Spacer(Modifier.width(6.dp))
@@ -2802,18 +2801,9 @@ private fun LisyxHeaderTab(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    onFocused: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
-    val latestOnFocused by rememberUpdatedState(onFocused)
-    LaunchedEffect(focused) {
-        if (focused) {
-            // A short wait so that sliding across several tabs only opens the one where focus stops.
-            kotlinx.coroutines.delay(250)
-            latestOnFocused()
-        }
-    }
     Column(
         modifier = modifier
             .onFocusChanged { focused = it.isFocused }
