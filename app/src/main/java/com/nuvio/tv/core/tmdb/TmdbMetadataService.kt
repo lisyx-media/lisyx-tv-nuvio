@@ -304,9 +304,7 @@ class TmdbMetadataService(
                 val collectionId = details?.belongsToCollection?.id
                 val collectionName = details?.belongsToCollection?.name
 
-                val logoPath = images?.logos?.let {
-                    selectBestLocalizedImagePath(it, normalizedLanguage)
-                }
+                val logoPath = images?.logos?.let { selectReadableLogoPath(it, normalizedLanguage) }
 
                 val logo = buildImageUrl(logoPath, size = "w500")
 
@@ -1234,11 +1232,41 @@ class TmdbMetadataService(
         }
     }
 
+    /**
+     * Black logos vanish on the app's dark screens. Among logos in the best language, take
+     * the first that stays readable; with none, try the other languages' versions before
+     * keeping the best one, which DarkLogoInterceptor then draws in white.
+     */
+    private fun selectReadableLogoPath(images: List<TmdbImage>, normalizedLanguage: String): String? {
+        val ranked = rankLocalizedImages(images, normalizedLanguage).filter { !it.filePath.isNullOrBlank() }
+        val best = ranked.firstOrNull() ?: return null
+        val bestLanguage = best.iso6391
+        val candidates = (ranked.filter { it.iso6391 == bestLanguage }.take(4) +
+            ranked.filter { it.iso6391 != bestLanguage && (it.iso6391 == null || it.iso6391 == "en") }.take(2))
+        for (candidate in candidates) {
+            val path = candidate.filePath ?: continue
+            val dark = logoDarkness[path]
+                ?: buildImageUrl(path, size = "w185")?.let(com.nuvio.tv.core.image.DarkLogos::isDarkAt)
+                    ?.also { logoDarkness[path] = it }
+            // An unreachable preview leaves the usual choice in place.
+            if (dark == null) return best.filePath
+            if (!dark) return path
+        }
+        return best.filePath
+    }
+
+    private val logoDarkness = ConcurrentHashMap<String, Boolean>()
+
     private fun selectBestLocalizedImagePath(
         images: List<TmdbImage>,
         normalizedLanguage: String
-    ): String? {
-        if (images.isEmpty()) return null
+    ): String? = rankLocalizedImages(images, normalizedLanguage).firstOrNull()?.filePath
+
+    private fun rankLocalizedImages(
+        images: List<TmdbImage>,
+        normalizedLanguage: String
+    ): List<TmdbImage> {
+        if (images.isEmpty()) return emptyList()
         val languageCode = normalizedLanguage.substringBefore("-")
         val explicitRegion = normalizedLanguage.substringAfter("-", "").uppercase(Locale.US).takeIf { it.length == 2 }
         val regionCode = explicitRegion
@@ -1256,8 +1284,6 @@ class TmdbMetadataService(
                     .thenByDescending { it.iso6391 == "en" }
                     .thenByDescending { it.iso6391 == null }
             )
-            .firstOrNull()
-            ?.filePath
     }
 
     companion object {

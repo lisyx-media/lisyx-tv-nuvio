@@ -145,6 +145,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
             .components {
                 add(HardwareBitmapSettingInterceptor { imagePerformancePreferences.hardwareBitmapsEnabled })
                 add(CustomPosterFallbackInterceptor())
+                add(com.nuvio.tv.core.image.DarkLogoInterceptor())
                 if (Build.VERSION.SDK_INT >= 28) {
                     add(AnimatedImageDecoder.Factory())
                 } else {
