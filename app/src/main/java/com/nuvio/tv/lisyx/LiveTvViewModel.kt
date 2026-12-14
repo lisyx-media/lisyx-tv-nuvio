@@ -150,15 +150,19 @@ class LiveTvViewModel @Inject constructor(
             }
             // What is on now, refreshed every fifteen minutes.
             launch {
+                // Programmes on now taken from the channels' short guides, kept across refreshes while they last.
+                var found = emptyMap<String, List<LiveTvProgram>>()
+                val unanswered = mutableMapOf<String, Long>()
                 while (true) {
                     val loaded = try {
-                        guide.value = repository.guide(server, country, current.value.channels, clients.guide)
+                        guide.value = withFound(repository.guide(server, country, current.value.channels, clients.guide), found)
                         true
                     } catch (cancel: CancellationException) {
                         throw cancel
                     } catch (_: Throwable) {
                         false
                     }
+                    found = fillNowPlaying(current.value.channels, guide, clients.guide, found, unanswered)
                     // A failed or empty guide is asked again a minute later.
                     delay(if (loaded) 15 * 60_000L else 60_000L)
                 }
@@ -192,6 +196,59 @@ class LiveTvViewModel @Inject constructor(
                 )
             }.flowOn(Dispatchers.Default).collect { mutableState.value = it }
         }
+    }
+
+    private fun withFound(
+        guide: Map<String, List<LiveTvProgram>>,
+        found: Map<String, List<LiveTvProgram>>,
+    ): Map<String, List<LiveTvProgram>> =
+        if (found.isEmpty()) guide else guide + found.mapValues { (id, programmes) -> guide[id].orEmpty() + programmes }
+
+    /**
+     * Some portals' guide leaves out the programme on now, or whole channels. For every channel with
+     * nothing on now, it is read in the channel's short guide, which every quality is tried for.
+     * A channel whose qualities have none is asked again an hour later only.
+     */
+    private suspend fun fillNowPlaying(
+        channels: List<LiveTvChannel>,
+        guide: MutableStateFlow<Map<String, List<LiveTvProgram>>>,
+        portal: LisyPortal,
+        previous: Map<String, List<LiveTvProgram>>,
+        unanswered: MutableMap<String, Long>,
+    ): Map<String, List<LiveTvProgram>> {
+        val startSeconds = System.currentTimeMillis() / 1000
+        val found = previous.mapValues { (_, programmes) -> programmes.filter { it.end > startSeconds } }
+            .filterValues { it.isNotEmpty() }.toMutableMap()
+        val batch = mutableMapOf<String, List<LiveTvProgram>>()
+        fun publish() {
+            if (batch.isEmpty()) return
+            guide.update { withFound(it, batch) }
+            batch.clear()
+        }
+        for (channel in channels) {
+            val now = System.currentTimeMillis() / 1000
+            val schedule = channel.scheduleFrom(guide.value)
+            if (schedule.any { now >= it.start && now < it.end }) continue
+            if (unanswered[channel.id]?.let { now - it < 3600 } == true) continue
+            val programmes = try {
+                portal.nowAndNext(channel)
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Throwable) {
+                continue
+            }.filter { it.end > now }
+            if (programmes.none { now >= it.start }) {
+                unanswered[channel.id] = now
+                continue
+            }
+            val id = channel.variants.first().entry.id
+            found[id] = programmes
+            batch[id] = programmes
+            // The cards fill in as the answers come, without a new screen for every channel.
+            if (batch.size >= 12) publish()
+        }
+        publish()
+        return found
     }
 
     private data class Filters(val favorites: Set<String>, val favoritesOnly: Boolean, val query: String, val streams: Set<String>)
