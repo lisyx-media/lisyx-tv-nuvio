@@ -398,7 +398,8 @@ class MetaDetailsViewModel @Inject constructor(
     private fun observeTrailerAutoplaySettings() {
         viewModelScope.launch {
             trailerSettingsDataStore.settings.collectLatest { settings ->
-                trailerAutoplayEnabled = settings.enabled
+                // Lisyx: the detail page never starts a trailer by itself; the trailer button still plays it.
+                trailerAutoplayEnabled = false
                 trailerDelayMs = settings.delaySeconds * 1000L
                 trailerPlayInBackground = settings.playInBackground
                 _uiState.update { state ->
