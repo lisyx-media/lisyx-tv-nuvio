@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
@@ -22,6 +23,8 @@ object LisyxLiveSources {
     private val channels = ConcurrentHashMap<String, LiveTvChannel>()
     private val variants = ConcurrentHashMap<String, com.nuvio.app.features.lisy.LiveTvVariant>()
     private val fresh = ConcurrentHashMap.newKeySet<String>()
+    /** Live links handed to the player, with their feed: they play through [LiveTsReconnectDataSource]. */
+    private val liveUrls = ConcurrentHashMap<String, com.nuvio.app.features.lisy.LiveTvVariant>()
     @Volatile private var lastPortal: (suspend () -> com.nuvio.app.features.lisy.LisyPortal)? = null
 
     /** Portal links expire quickly: a feed picked in the sources panel asks for a new one first. */
@@ -41,8 +44,26 @@ object LisyxLiveSources {
             null
         }?.takeIf { it.isNotBlank() } ?: return null
         variants[url] = variant
+        liveUrls[url] = variant
         fresh += url
         return stream.copy(url = url)
+    }
+
+    fun registerLive(url: String, variant: com.nuvio.app.features.lisy.LiveTvVariant) {
+        liveUrls[url] = variant
+    }
+
+    fun isLiveUrl(url: String): Boolean = liveUrls.containsKey(url)
+
+    /** A new link for the feed of [url], for a player whose link the stream server no longer accepts. */
+    fun renew(url: String): String? {
+        val variant = liveUrls[url] ?: return null
+        val portal = LisyxPortals.current() ?: return null
+        val fresh = runCatching {
+            runBlocking { withTimeoutOrNull(10_000) { portal.stream(LisyCatalog.Live, variant.entry) } }
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        liveUrls[fresh] = variant
+        return fresh
     }
 
     fun isLiveId(id: String?): Boolean = id?.startsWith(PREFIX) == true
@@ -71,6 +92,7 @@ object LisyxLiveSources {
                         }
                         url?.takeIf { it.isNotBlank() }?.let {
                             variants[it] = variant
+                            liveUrls[it] = variant
                             Stream(
                                 name = labels[variant.entry.id] ?: variant.entry.title,
                                 title = null,

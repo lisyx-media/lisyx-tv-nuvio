@@ -174,7 +174,8 @@ class LiveTvRepository @Inject constructor(
         .joinToString("") { "%02x".format(it) }.take(24)
 
     private companion object {
-        const val VERSION = 1
+        // 2: channel numbers and merged namesakes; older lineups are downloaded again.
+        const val VERSION = 2
         const val NO_COUNTRY = "\u0000none"
         const val LINEUP_LIFETIME_MS = 6 * 3600_000L
         const val GUIDE_LIFETIME_MS = 15 * 60_000L

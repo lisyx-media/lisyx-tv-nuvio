@@ -36,6 +36,10 @@ object LisyxPortals {
     fun portal(server: LisyServer): LisyPortal =
         shared?.takeIf { it.first == server }?.second ?: create(server).also { shared = server to it }
 
+    /** The client of the server in use, if one was made. */
+    @Synchronized
+    fun current(): LisyPortal? = shared?.second
+
     private fun create(server: LisyServer): LisyPortal = LisyPortal(
         server = server,
         http = http,

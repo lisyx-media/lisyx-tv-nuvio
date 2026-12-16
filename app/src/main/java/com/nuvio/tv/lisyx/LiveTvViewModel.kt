@@ -178,11 +178,8 @@ class LiveTvViewModel @Inject constructor(
                         (needle.isEmpty() || channel.name.fold().contains(needle) ||
                             nowPlaying(channel, programmes, nowSeconds)?.name?.fold()?.contains(needle) == true)
                 }
-                // As on Lisyx Desktop: the channels with a programme on now first, each part in the portal's order.
-                val visible = if (programmes.isEmpty()) matching else {
-                    val (listed, unlisted) = matching.partition { nowPlaying(it, programmes, nowSeconds) != null }
-                    listed + unlisted
-                }
+                // The portal's channel order, fixed: it no longer moves as the guide arrives.
+                val visible = matching
                 LiveTvState.Ready(
                     portalName = server.name,
                     groups = if (needle.isEmpty()) group(visible) else listOf(LiveTvGroup(SEARCH, visible)),
@@ -345,7 +342,10 @@ class LiveTvViewModel @Inject constructor(
             } catch (_: Throwable) {
                 null
             }
-            if (!url.isNullOrBlank()) return url
+            if (!url.isNullOrBlank()) {
+                LisyxLiveSources.registerLive(url, feed)
+                return url
+            }
         }
         return null
     }

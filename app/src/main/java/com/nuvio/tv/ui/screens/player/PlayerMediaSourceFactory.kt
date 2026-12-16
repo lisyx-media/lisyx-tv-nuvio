@@ -336,6 +336,11 @@ internal class PlayerMediaSourceFactory(private val context: Context) {
         // The buffer only pays off against the cache's per-call cost, so a direct stream keeps its original chain.
         val progressiveFactory: DataSource.Factory = if (currentVodCacheActive) {
             DataSource.Factory { BufferedReadDataSource(cachedProgressiveFactory.createDataSource()) }
+        } else if (com.nuvio.tv.lisyx.LisyxLiveSources.isLiveUrl(url)) {
+            // Lisyx: portal stream servers close live channels every half minute; reopen them seamlessly.
+            com.nuvio.tv.lisyx.LiveTsReconnectDataSource.Factory(cachedProgressiveFactory) {
+                com.nuvio.tv.lisyx.LisyxLiveSources.renew(it)
+            }
         } else {
             cachedProgressiveFactory
         }

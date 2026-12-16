@@ -222,17 +222,7 @@ private fun ChannelBrowser(
             onPlay = onPlay,
         )
     } else {
-        Column(modifier = Modifier.fillMaxSize().padding(start = 48.dp, top = 6.dp, end = 48.dp)) {
-            if (page == TvPage.Live) {
-                val heroChannel = group.channels.firstOrNull { it.id == focusedId } ?: group.channels.firstOrNull()
-                LiveHero(
-                    channel = heroChannel,
-                    state = state,
-                    viewModel = viewModel,
-                    nowSeconds = nowSeconds,
-                )
-                Spacer(Modifier.height(12.dp))
-            }
+        val topRow: @Composable () -> Unit = {
             TopRow(
                 state = state,
                 page = page,
@@ -242,11 +232,17 @@ private fun ChannelBrowser(
                 onCountry = { countryMenu = true },
                 onFavorites = { viewModel.setFavoritesOnly(!state.favoritesOnly) },
             )
+        }
+        Column(modifier = Modifier.fillMaxSize().padding(start = 48.dp, top = 6.dp, end = 48.dp)) {
+            topRow()
             Spacer(Modifier.height(6.dp))
             categories()
             Spacer(Modifier.height(6.dp))
             when (page) {
-                TvPage.Live -> LivePage(
+                // The channels on the left, the focused one's preview always in view on the right.
+                TvPage.Live -> Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                  Box(Modifier.weight(1f)) {
+                  LivePage(
                     channels = group.channels,
                     state = state,
                     viewModel = viewModel,
@@ -259,7 +255,16 @@ private fun ChannelBrowser(
                     onFocusChannel = onFocusChannel,
                     onPlay = play,
                     onLongClick = onLongClickChannel,
-                )
+                  )
+                  }
+                  LiveHero(
+                      channel = group.channels.firstOrNull { it.id == focusedId } ?: group.channels.firstOrNull(),
+                      state = state,
+                      viewModel = viewModel,
+                      nowSeconds = nowSeconds,
+                      modifier = Modifier.width(320.dp).padding(top = 4.dp),
+                  )
+                }
                 TvPage.Guide -> LiveTvGuidePage(
                     channels = group.channels,
                     guide = state.guide,
@@ -330,6 +335,9 @@ private fun ChannelBrowser(
         )
     }
 }
+
+/** Channel cards per row on Direct. */
+private const val COLUMNS = 4
 
 /** Direct, Guide and Replay, then the filters: search, country and favourites. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -460,9 +468,9 @@ private fun LivePage(
     }
     LazyVerticalGrid(
         state = gridState,
-        columns = GridCells.Fixed(6),
+        columns = GridCells.Fixed(COLUMNS),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 40.dp, start = 2.dp, end = 2.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 40.dp, start = 4.dp, end = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -500,23 +508,23 @@ private fun LivePage(
     }
 }
 
-/** The focused channel, large at the top left: its muted live picture, and what it shows now and next. */
+/** The focused channel, beside the grid: its muted live picture, then what it shows now and next. */
 @Composable
 private fun LiveHero(
     channel: LiveTvChannel?,
     state: LiveTvState.Ready,
     viewModel: LiveTvViewModel,
     nowSeconds: Long,
+    modifier: Modifier = Modifier,
 ) {
-    val height = 200.dp
     val preview by viewModel.preview.collectAsStateWithLifecycle()
     val schedule = remember(channel, state.guide) { channel?.scheduleFrom(state.guide).orEmpty() }
     val now = schedule.firstOrNull { nowSeconds >= it.start && nowSeconds < it.end }
     val next = schedule.firstOrNull { it.start >= nowSeconds }
-    Row(modifier = Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+    Column(modifier = modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
             modifier = Modifier
-                .height(height)
+                .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(cardShape)
                 .background(Brush.linearGradient(listOf(Color(0xFF262626), Color(0xFF161616)))),
@@ -554,8 +562,8 @@ private fun LiveHero(
                 )
             }
         }
-        if (channel == null) return@Row
-        Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (channel == null) return@Column
+        Column(modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = channel.displayName,
@@ -578,7 +586,7 @@ private fun LiveHero(
                         style = MaterialTheme.typography.labelLarge,
                         color = NuvioTheme.colors.TextSecondary,
                     )
-                    ProgressLine(now, nowSeconds, Modifier.width(160.dp))
+                    ProgressLine(now, nowSeconds, Modifier.weight(1f))
                 }
                 Text(
                     text = now.name,
@@ -592,7 +600,7 @@ private fun LiveHero(
                         text = now.description,
                         style = MaterialTheme.typography.bodySmall,
                         color = NuvioTheme.colors.TextSecondary,
-                        maxLines = 2,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -613,7 +621,7 @@ private fun LiveHero(
                 )
             }
             Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (channel.variants.size > 1) {
                     val chosen = channel.variants.firstOrNull { it.entry.id in state.streams }?.entry?.id
                     val label = chosen?.let { id -> LiveTvViewModel.feedLabels(channel).firstOrNull { it.first == id }?.second }
@@ -820,27 +828,17 @@ private fun ChannelCard(
                 if (program != null) ProgressLine(program, nowSeconds, Modifier.align(Alignment.BottomStart).fillMaxWidth())
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = channel.displayName,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = if (focused) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            if (program != null) {
-                Text(
-                    text = "${formatTime(program.start)} – ${formatTime(program.end)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = NuvioTheme.colors.TextTertiary,
-                    maxLines = 1,
-                )
-            }
-        }
+        // The name on its own line, whole; the programme's times go with its title below.
         Text(
-            text = program?.name ?: stringResource(R.string.lisyx_tv_no_programme),
+            text = channel.displayName,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = if (focused) NuvioTheme.colors.TextPrimary else NuvioTheme.colors.TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = program?.let { "${formatTime(it.start)} · ${it.name}" } ?: stringResource(R.string.lisyx_tv_no_programme),
             style = MaterialTheme.typography.bodySmall,
             color = if (focused) NuvioTheme.colors.TextSecondary else NuvioTheme.colors.TextTertiary,
             maxLines = 1,
