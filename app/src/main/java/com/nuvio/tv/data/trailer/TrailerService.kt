@@ -27,7 +27,8 @@ private const val TAG = "TrailerService"
 private const val TMDB_TRAILER_FALLBACK_LANGUAGE = "en-US"
 private val YOUTUBE_SOURCE_CACHE_TTL: Duration = Duration.ofHours(3)
 private val YOUTUBE_VIDEO_ID_REGEX = Regex("^[a-zA-Z0-9_-]{11}$")
-private const val MAX_YOUTUBE_CANDIDATES = 3
+// Lisyx: TMDB still lists deleted YouTube videos; they fail at once, so a few more are tried.
+private const val MAX_YOUTUBE_CANDIDATES = 6
 
 // Top level so the lambda doesn't capture the TrailerService instance from its constructor call.
 private fun trailerHeightCap(trailerSettingsDataStore: TrailerSettingsDataStore): suspend () -> Int = {
@@ -221,36 +222,51 @@ class TrailerService(
 
         val candidates = rankTmdbVideoCandidates(tmdbResults, preferredLanguageCode = tmdbLanguage)
         Log.d(TAG, "TMDB candidate count: ${candidates.size}")
+        val tried = mutableSetOf<String>()
 
-        // Big titles list a dozen trailers and teasers. When the best few all fail, the rest
-        // almost always fail the same way, and trying them only adds YouTube requests.
-        for (candidate in candidates.take(MAX_YOUTUBE_CANDIDATES)) {
-            if (inAppYouTubeExtractor.isRateLimited()) {
-                Log.w(TAG, "YouTube is rate limiting, not trying the remaining TMDB candidates")
-                break
+        suspend fun tryCandidates(list: List<TmdbVideoResult>): TrailerPlaybackSource? {
+            // Big titles list a dozen trailers and teasers. When the best few all fail, the rest
+            // almost always fail the same way, and trying them only adds YouTube requests.
+            for (candidate in list.take(MAX_YOUTUBE_CANDIDATES)) {
+                if (inAppYouTubeExtractor.isRateLimited()) {
+                    Log.w(TAG, "YouTube is rate limiting, not trying the remaining TMDB candidates")
+                    return null
+                }
+                val key = candidate.key?.trim().orEmpty()
+                if (key.isBlank() || !tried.add(key)) continue
+                Log.d(
+                    TAG,
+                    "TMDB selected candidate: type=${candidate.type.orEmpty()} " +
+                        "official=${candidate.official == true} key=${obfuscateYoutubeKey(key)}"
+                )
+                val source = getTrailerPlaybackSourceFromYouTubeUrl(
+                    youtubeUrl = "https://www.youtube.com/watch?v=$key",
+                    title = title,
+                    year = year
+                )
+                if (source != null) return source
+                Log.d(TAG, "TMDB candidate extraction failed, trying next: key=${obfuscateYoutubeKey(key)}")
             }
-            val key = candidate.key?.trim().orEmpty()
-            if (key.isBlank()) continue
-            Log.d(
-                TAG,
-                "TMDB selected candidate: type=${candidate.type.orEmpty()} " +
-                    "official=${candidate.official == true} key=${obfuscateYoutubeKey(key)}"
-            )
+            return null
+        }
 
-            val youtubeUrl = "https://www.youtube.com/watch?v=$key"
-            val source = getTrailerPlaybackSourceFromYouTubeUrl(
-                youtubeUrl = youtubeUrl,
-                title = title,
-                year = year
-            )
-            if (source != null) {
-                return@withContext source
+        tryCandidates(candidates)?.let { return@withContext it }
+
+        // Lisyx: TMDB keeps deleted YouTube videos. When every localized one is gone, the
+        // English trailers (the ones the detail page's trailer list plays) come next.
+        if (!tmdbLanguage.equals(TMDB_TRAILER_FALLBACK_LANGUAGE, ignoreCase = true) && !inAppYouTubeExtractor.isRateLimited()) {
+            val fallback = when (mediaType) {
+                "movie" -> fetchTmdbMovieVideosOnce(numericTmdbId, TMDB_TRAILER_FALLBACK_LANGUAGE)
+                "tv" -> fetchTmdbTvVideosOnce(numericTmdbId, TMDB_TRAILER_FALLBACK_LANGUAGE)
+                else -> fetchTmdbMovieVideosOnce(numericTmdbId, TMDB_TRAILER_FALLBACK_LANGUAGE) +
+                    fetchTmdbTvVideosOnce(numericTmdbId, TMDB_TRAILER_FALLBACK_LANGUAGE)
             }
-
-            Log.d(
-                TAG,
-                "TMDB candidate extraction failed, trying next: key=${obfuscateYoutubeKey(key)}"
-            )
+            val others = rankTmdbVideoCandidates(fallback, preferredLanguageCode = TMDB_TRAILER_FALLBACK_LANGUAGE)
+                .filter { it.key?.trim() !in tried }
+            if (others.isNotEmpty()) {
+                Log.d(TAG, "Localized trailers unavailable, trying ${others.size} in $TMDB_TRAILER_FALLBACK_LANGUAGE")
+                tryCandidates(others)?.let { return@withContext it }
+            }
         }
 
         null
@@ -347,6 +363,12 @@ class TrailerService(
             return localSource
         }
 
+        // Lisyx: no trailer backend is configured. Asking the placeholder address only waited 30 s
+        // per dead video before the next candidate, and the home and detail trailers gave up.
+        if (com.nuvio.tv.BuildConfig.TRAILER_API_URL.isBlank()) {
+            Log.w(TAG, "In-app extraction failed and no trailer backend is set for ${summarizeUrl(youtubeUrl)}")
+            return null
+        }
         // Fallback to remote trailer resolver if in-app extraction fails.
         Log.w(TAG, "In-app extraction failed, falling back to backend resolver for ${summarizeUrl(youtubeUrl)}")
         val response = trailerApi.getTrailer(youtubeUrl = youtubeUrl, title = title, year = year)
